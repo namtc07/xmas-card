@@ -96,6 +96,9 @@
   #hint i{display:block;font-style:normal;font-size:28px;margin-bottom:4px;animation:up 1.7s ease-in-out infinite}
   @keyframes up{0%{transform:translateY(10px);opacity:0}50%{opacity:1}100%{transform:translateY(-12px);opacity:0}}
   #hint.off{opacity:0}
+  #enterbtn{position:fixed;z-index:16;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,14px);opacity:0;pointer-events:none;background:linear-gradient(180deg,#c2303a,#8e1a24);border:1px solid rgba(246,210,122,.8);color:#fff2c9;border-radius:999px;padding:12px 28px;font-family:Georgia,serif;font-size:16px;letter-spacing:.06em;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.5),0 0 24px rgba(246,210,122,.25);transition:opacity .6s ease,transform .6s ease}
+  #enterbtn.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  #enterbtn:hover{filter:brightness(1.12)}
   .dust{position:fixed;width:5px;height:5px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 8px 2px rgba(255,220,130,.9);pointer-events:none;z-index:6;animation:dust 1.3s ease-out forwards}
   @keyframes dust{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
   .typed{white-space:pre-wrap}
@@ -200,6 +203,7 @@
 <div id="loading">&#10052; Đang dựng ngôi nhà&hellip;</div>
 <div id="loadgate" role="status" aria-live="polite"><span class="spin"></span><span id="loadtext">Đang dựng ngôi nhà… 0%</span><span id="loadbar"><span id="loadfill"></span></span></div>
 
+<button id="enterbtn" type="button">Vào nhà &#8594;</button>
 <div id="stage">
   <div class="envwrap" id="env">
     <div class="env">
@@ -359,8 +363,8 @@ function dnCompute() {
     : hour < 5 ? 'night' : hour < 7.5 ? 'dawn' : hour < 11 ? 'morning' : hour < 14 ? 'noon'
     : hour < 17 ? 'afternoon' : hour < 19 ? 'dusk' : hour < 22 ? 'evening' : 'night';
   const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  const skyTop = mix(mix([4,9,22],[38,54,96],DN.dusk), [86,150,214], dl);
-  const skyBot = mix(mix([27,53,102],[214,120,72],DN.dusk), [196,226,244], dl);
+  const skyTop = mix(mix([8,16,40],[38,54,96],DN.dusk), [86,150,214], dl);
+  const skyBot = mix(mix([38,68,126],[214,120,72],DN.dusk), [196,226,244], dl);
   DN.skyTop = skyTop; DN.skyBot = skyBot;
   document.body.classList.toggle('day', dl > .55);
   document.body.style.background = `linear-gradient(180deg,rgb(${skyTop}),rgb(${skyBot}))`;
@@ -541,7 +545,9 @@ function firework(x, y) {
 }
 const snow = []; function initSnow() { snow.length = 0; for (let i = 0; i < 380; i++) snow.push({ x: Math.random(), y: Math.random(), z: Math.random(), ph: Math.random() * 6.3 }); }
 window.__snowCfg = { density: 1, wind: 0 };   // 12: mat do tuyet + gio (panel Them)
-const stars = []; for (let i = 0; i < 110; i++) stars.push({ x: Math.random(), y: Math.random() * .6, ph: Math.random() * 6.3, sp: .5 + Math.random() * 2, r: .4 + Math.random() * 1.1 });
+const stars = []; { let seed = 20261225; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const cols = ['255,255,255','255,240,205','205,225,255','255,215,170'];
+  for (let i = 0; i < 460; i++) { const depth = rnd(); stars.push({ x: rnd(), y: Math.pow(rnd(), 1.35) * .74, ph: rnd() * 6.3, sp: .4 + rnd() * 2.2, r: .35 + depth * depth * 1.55, depth, c: cols[(rnd() * 4) | 0], bright: i % 17 === 0 }); } }
 const bokeh = []; for (let i = 0; i < 10; i++) bokeh.push({ x: Math.random(), y: .2 + Math.random() * .7, r: 18 + Math.random() * 46, ph: Math.random() * 6.3, c: [[255, 190, 100], [255, 150, 110], [255, 230, 170]][i % 3] });
 
 /* =====================================================================
@@ -568,8 +574,8 @@ function buildAurora() {
       c.fillStyle = g; c.fillRect(x, top, 1.4, len);
     }
   };
-  curtain(.07, .035, .10, 0);
-  curtain(.16, .045, .055, 2.4);
+  curtain(.07, .035, .15, 0);
+  curtain(.16, .045, .085, 2.4);
   c.globalCompositeOperation = 'destination-in';       // mo dan hai ben
   const fade = c.createLinearGradient(0, 0, w, 0);
   fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.22, 'rgba(0,0,0,1)');
@@ -580,7 +586,7 @@ function drawAurora(t) {
   if (!auroraCv) return;
   const amp = clamp(t / 5) * (T >= 0 ? 1 : .55);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = amp * (.6 + .22 * Math.sin(t * .25));
+  ctx.globalAlpha = amp * (window.__auroraAlpha ?? 1) * (.65 + .22 * Math.sin(t * .25));
   if (!auroraFull || auroraFull.width !== W || auroraFull.height !== H) {
     auroraFull = document.createElement('canvas'); auroraFull.width = W; auroraFull.height = H;
     auroraFull.getContext('2d').drawImage(auroraCv, -30, 0, W + 60, H);
@@ -592,12 +598,13 @@ const shoot = []; let nextShoot = 2.5;
 window.__spawnShoot = () => { shoot.push({ x: W * (.55 + Math.random() * .35), y: H * (.08 + Math.random() * .18), vx: -(480 + Math.random() * 300), vy: 200 + Math.random() * 160, life: 1 }); };
 window.__shootHit = (x, y) => shoot.some(q => Math.hypot(q.x - x, q.y - y) < 80);   // 8: cham sao bang
 function drawShoot(dt) {
+  const dnS = window.__dayNight; if (dnS && (dnS.daylight > .45 || dnS.weather === 'rain' || dnS.weather === 'storm' || dnS.weather === 'fog')) { shoot.length = 0; return; }
   nextShoot -= dt; if (nextShoot <= 0) { nextShoot = 4 + Math.random() * 7; shoot.push({ x: W * (.35 + Math.random() * .6), y: Math.random() * H * .3, vx: -(480 + Math.random() * 300), vy: 200 + Math.random() * 160, life: 1 }); }
   for (let i = shoot.length - 1; i >= 0; i--) {
     const q = shoot[i]; q.life -= dt * 1.1; if (q.life <= 0) { shoot.splice(i, 1); continue; }
     q.x += q.vx * dt; q.y += q.vy * dt;
     const g = ctx.createLinearGradient(q.x, q.y, q.x - q.vx * .14, q.y - q.vy * .14); g.addColorStop(0, `rgba(255,255,255,${q.life})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * .14, q.y - q.vy * .14); ctx.stroke();
+    ctx.strokeStyle = g; ctx.lineWidth = 2.2; ctx.shadowColor = 'rgba(255,240,200,.9)'; ctx.shadowBlur = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * .14, q.y - q.vy * .14); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = `rgba(255,250,230,${q.life})`; ctx.beginPath(); ctx.arc(q.x, q.y, 2.1, 0, 7); ctx.fill();
   }
 }
 
@@ -660,8 +667,19 @@ function drawBackground(t) {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, `rgb(${dn.skyTop})`); sky.addColorStop(1, `rgb(${dn.skyBot})`);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  if (night > .25 && dn.weather !== 'rain' && dn.weather !== 'storm') drawAurora(t);
-  stars.forEach(s => { const a = (.35 + .65 * Math.abs(Math.sin(t * s.sp + s.ph))) * night * (dn.weather === 'cloudy' || dn.weather === 'fog' ? .25 : 1); if (a < .02) return; ctx.fillStyle = `rgba(255,255,255,${a * .9})`; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+  window.__auroraAlpha = Math.max(0, Math.min(1, (night - .18) / .6)) * (dn.weather === 'cloudy' ? .35 : 1);
+  if (night > .18 && dn.weather !== 'rain' && dn.weather !== 'storm' && dn.weather !== 'fog') drawAurora(t);
+  const starVis = Math.max(0, Math.min(1, (night - .06) / .55)) * (dn.weather === 'cloudy' ? .3 : dn.weather === 'fog' ? .12 : dn.weather === 'rain' || dn.weather === 'storm' ? .05 : 1);
+  if (starVis > .02) { // dai Ngan Ha mo cheo bau troi
+    ctx.save(); ctx.translate(W * .46, H * .2); ctx.rotate(-.32); ctx.scale(1, .16);
+    const mw = ctx.createRadialGradient(0, 0, 0, 0, 0, W * .62);
+    mw.addColorStop(0, `rgba(190,210,255,${.10 * starVis})`); mw.addColorStop(.55, `rgba(170,195,255,${.045 * starVis})`); mw.addColorStop(1, 'rgba(170,195,255,0)');
+    ctx.fillStyle = mw; ctx.beginPath(); ctx.arc(0, 0, W * .62, 0, 7); ctx.fill(); ctx.restore();
+    for (const s of stars) { const tw = .45 + .55 * Math.abs(Math.sin(t * s.sp + s.ph)); const a = tw * starVis * (.35 + s.depth * .65); if (a < .03) continue;
+      const x = s.x * W, y = s.y * H;
+      if (s.bright) { const g = ctx.createRadialGradient(x, y, 0, x, y, s.r * 7); g.addColorStop(0, `rgba(${s.c},${a * .5})`); g.addColorStop(1, `rgba(${s.c},0)`); ctx.fillStyle = g; ctx.fillRect(x - s.r * 7, y - s.r * 7, s.r * 14, s.r * 14);
+        ctx.strokeStyle = `rgba(${s.c},${a * .55})`; ctx.lineWidth = .8; ctx.beginPath(); const L = s.r * (3.4 + tw * 1.6); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke(); }
+      ctx.fillStyle = `rgba(${s.c},${Math.min(1, a * 1.05)})`; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 7); ctx.fill(); } }
   if (dl > .04) {   // mat troi ban ngay / hoang hon
     const sx = W * (.18 + .64 * clamp(((dn.hour || 12) - 6) / 12)), sy = H * (.34 - .2 * dl), sr = Math.min(W, H) * .055;
     const sg = ctx.createRadialGradient(sx, sy, sr * .4, sx, sy, sr * 7);
@@ -678,11 +696,11 @@ function drawBackground(t) {
     }
   }
   ctx.save(); ctx.globalAlpha = Math.max(night, dn.dusk * .7);
-  const mx = W * .82, my = H * .2, mr = Math.min(W, H) * .06;   // trang
-  let mg = ctx.createRadialGradient(mx, my, mr * .6, mx, my, mr * 6); mg.addColorStop(0, 'rgba(200,220,255,.30)'); mg.addColorStop(1, 'rgba(200,220,255,0)');
+  const mx = W * .82, my = H * .2, mr = Math.min(W, H) * .068;   // trang
+  let mg = ctx.createRadialGradient(mx, my, mr * .6, mx, my, mr * 6); mg.addColorStop(0, 'rgba(205,225,255,.42)'); mg.addColorStop(1, 'rgba(200,220,255,0)');
   ctx.fillStyle = mg; ctx.fillRect(mx - mr * 6, my - mr * 6, mr * 12, mr * 12);
   const mgrad = ctx.createRadialGradient(mx - mr * .35, my - mr * .35, mr * .1, mx, my, mr); mgrad.addColorStop(0, '#fffaf0'); mgrad.addColorStop(1, '#d8d2bf'); ctx.fillStyle = mgrad; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(190,195,205,.18)'; [[-.3, -.2, .22], [.25, .1, .16], [-.1, .35, .12]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(mx + a * mr, my + b * mr, r * mr, 0, 7); ctx.fill(); });
+  ctx.fillStyle = 'rgba(178,186,200,.26)'; [[-.3, -.2, .22], [.25, .1, .16], [-.1, .35, .12]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(mx + a * mr, my + b * mr, r * mr, 0, 7); ctx.fill(); });
   ctx.restore();
   if (dn.weather === 'fog') { const fg = ctx.createLinearGradient(0, H * .35, 0, H);
     fg.addColorStop(0, 'rgba(210,220,235,0)'); fg.addColorStop(1, `rgba(210,220,235,${.28 + dl * .2})`);
@@ -860,10 +878,10 @@ glCv.addEventListener('pointerup', e => {
 addEventListener('pointerup', () => touching = false); addEventListener('pointercancel', () => { touching = false; downAt = null; dragging = false; });
 
 /* ----- thu -> cay ----- */
-let typing;
+let typing, letterDone = false;
 function typeLetter() {
-  const txt = CONFIG.letter.replace('{to}', CONFIG.to); let i = 0; $('typed').textContent = '';
-  typing = setInterval(() => { $('typed').textContent = txt.slice(0, ++i); if (i >= txt.length) { clearInterval(typing); } }, 62);
+  const txt = CONFIG.letter.replace('{to}', CONFIG.to); let i = 0; $('typed').textContent = ''; letterDone = false; $('enterbtn').classList.remove('show');
+  typing = setInterval(() => { $('typed').textContent = txt.slice(0, ++i); if (i >= txt.length) { clearInterval(typing); letterDone = true; $('enterbtn').classList.add('show'); } }, 62);
 }
 const FX = [['down', '\u2193', 'Mọc từ ngọn xuống'], ['up', '\u2191', 'Mọc từ gốc lên'], ['bloom', '\u25CE', 'Nở từ tâm'], ['dust', '\u2726', 'Bụi phép màu'], ['lights', '\u2727', 'Thắp đèn trước']];
 function showFx(mode) {
@@ -873,7 +891,7 @@ function showFx(mode) {
 }
 function hideFx() { $('fx').classList.remove('show'); }
 function replayTree() { T = 0; burstDone = false; parts.length = 0; $('card').classList.remove('show'); $('title').classList.remove('show'); }
-$('fxl').addEventListener('click', e => { const b = e.target.closest('.fxc'); if (!b) return; EFFECT = b.dataset.id; hideFx(); if (state !== 'cinema') startCinema(); else replayTree(); });
+$('fxl').addEventListener('click', e => { const b = e.target.closest('.fxc'); if (!b) return; EFFECT = b.dataset.id; hideFx(); if (state === 'cinema') replayTree(); });
 $('fxbtn').onclick = () => { $('fx').classList.contains('show') ? hideFx() : showFx('replay'); };
 addEventListener('keydown', e => { if (e.key === 'Escape') hideFx(); });
 let pendingCinema = false;
@@ -883,12 +901,12 @@ function updateLoadGate() {
   $('loadfill').style.width = pct + '%';
   $('loadgate').classList.toggle('show', !window.__modelsReady && (pendingCinema || state === 'reading'));
 }
-window.__onModelsReady = () => { updateLoadGate(); if (pendingCinema) { pendingCinema = false; startCinema(); } };
+window.__onModelsReady = () => { updateLoadGate(); if (pendingCinema && letterDone) { pendingCinema = false; startCinema(); } };
 setInterval(updateLoadGate, 350);
 function startCinema() {
-  if (state === 'cinema') return;
+  if (state !== 'reading' || !letterDone) return;   // chua doc xong thu thi khong duong nao vao nha duoc
   if (!window.__modelsReady) { pendingCinema = true; updateLoadGate(); return; }
-  state = 'cinema'; clearInterval(typing); hideFx(); T = 0;
+  state = 'cinema'; clearInterval(typing); hideFx(); T = 0; $('enterbtn').classList.remove('show');
   $('stage').classList.add('gone'); document.body.classList.add('cine');
   $('ttl').textContent = CONFIG.title.replace(' ', '\n');
 }
@@ -940,7 +958,7 @@ function setProg(p, anim) {
 function finishOpen() {
   if (state !== 'closed') return;
   initAudio(); $('hint').classList.add('off'); envEl.classList.add('open'); envEl.classList.remove('drag');
-  setProg(1, true); state = 'reading'; paperSound(.7, .06); dust(24); chime();
+  setProg(1, true); state = 'reading'; letterDone = false; $('enterbtn').classList.remove('show'); paperSound(.7, .06); dust(24); chime();
   setTimeout(() => {
     const envW = envEl.clientWidth, envH = envEl.clientHeight;
     const sc = Math.min(1.28, W * .92 / (envW * .864), H * .62 / (envH * .832));
@@ -975,10 +993,10 @@ stage.addEventListener('wheel', e => {
   if (state !== 'closed' || e.deltaY >= 0) return; setProg(clamp(prog - e.deltaY / 400), false); clearTimeout(wt);
   wt = setTimeout(() => { if (prog > .86) finishOpen(); else { setProg(0, true); $('hint').style.opacity = ''; } }, 260);
 }, { passive: true });
-envEl.addEventListener('click', () => { if (state === 'reading') startCinema(); });
+$('enterbtn').addEventListener('click', () => { if (state === 'reading' && letterDone) startCinema(); });
 addEventListener('keydown', e => {
   if (state === 'closed' && (e.key === 'ArrowUp' || e.key === 'Enter')) finishOpen();
-  else if (state === 'reading' && (e.key === 'Enter' || e.key === ' ')) startCinema();
+  else if (state === 'reading' && letterDone && (e.key === 'Enter' || e.key === ' ')) startCinema();
 });
 
 /* Nguoi tuyet bong bong chat dan chuyen */
@@ -1103,7 +1121,7 @@ $('skipbtn').onclick = () => { T = Math.max(T, TL.free + .1); };
 window.__xmas = {
   startCinema, setT: v => { T = v; }, openGift, allGifts, replayTree, showFx, hideFx,
   setEffect: v => { EFFECT = v; },
-  get T() { return T; }, get state() { return state; }, get EFFECT() { return EFFECT; },
+  get T() { return T; }, get state() { return state; }, get EFFECT() { return EFFECT; }, get letterDone() { return letterDone; },
   get fps() { return window.__gl ? window.__gl.fps : null; },
   pause: () => cancelAnimationFrame(rafId), resume: () => { last = performance.now(); lastReal = performance.now(); rafId = requestAnimationFrame(frame); },
 };
