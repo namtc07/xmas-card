@@ -1,4 +1,9 @@
-3D models by vinish.dev (https://vinish.dev/free-3d-models/christmas), CC BY 4.0:
+3D models by vinish.dev, CC BY 4.0:
+Christmas pack (https://vinish.dev/free-3d-models/christmas):
 "Christmas Tree", "Gift Boxes", "Snowman", "Fireplace", "Wreath", "Stocking",
 "Snow Globe", "Gingerbread House", "Sleigh", "Reindeer", "Candy Canes", "Ornaments".
-Models were compressed with gltfpack (meshopt) and arranged in a dollhouse scene; geometry otherwise unchanged.
+Houses pack (https://vinish.dev/free-3d-models/houses):
+"Stone Cottage" - used as the house shell, scaled wider and cut open at the
+front (clipping plane) to form a dollhouse interior.
+Models were compressed with gltfpack (meshopt) and arranged in a dollhouse
+scene; geometry otherwise unchanged except the Stone Cottage scaling/cut.
