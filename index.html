@@ -163,10 +163,12 @@
   @keyframes chipPulse{0%,100%{box-shadow:0 0 0 rgba(246,210,122,0)}50%{box-shadow:0 0 12px rgba(246,210,122,.55)}}
   #backhome{position:fixed;z-index:11;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));display:none;background:rgba(10,18,44,.72);border:1px solid rgba(246,210,122,.7);color:#f6e3ae;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
   body.focused #backhome{display:block}
+  body.focused #focuschips{display:none!important}
   @media (prefers-reduced-motion:reduce){#focuschips button{animation:none}}
   .focuslabel{position:fixed;z-index:9;transform:translate(-50%,-140%);background:rgba(10,18,44,.66);border:1px solid rgba(246,210,122,.5);color:#f6e3ae;border-radius:999px;padding:2px 9px;font-size:11.5px;pointer-events:none;opacity:0;transition:opacity .35s;white-space:nowrap}
-  #snowbubble{position:fixed;z-index:11;left:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:min(78vw,320px);background:linear-gradient(#fffdf4,#f6e9ce);color:#3d2616;border:1px solid rgba(165,34,44,.35);border-radius:16px;padding:13px 34px 11px 15px;font-size:15px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .45s,transform .45s;cursor:pointer}
+  #snowbubble{position:fixed;z-index:11;left:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:min(82vw,340px);min-height:64px;background:linear-gradient(#fffdf4,#f6e9ce);color:#3d2616;border:1px solid rgba(165,34,44,.35);border-radius:16px;padding:13px 34px 11px 68px;font-size:15px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .45s,transform .45s;cursor:pointer}
   #snowbubble.show{opacity:1;transform:none;pointer-events:auto}
+  #snowavatar{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:46px;height:58px;filter:drop-shadow(0 3px 5px rgba(61,38,22,.35))}
   #snowbubble::after{content:'';position:absolute;left:34px;bottom:-8px;width:15px;height:15px;background:#f6e9ce;transform:rotate(45deg);border-right:1px solid rgba(165,34,44,.35);border-bottom:1px solid rgba(165,34,44,.35)}
   #snowbubble small{display:block;margin-top:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a5222c}
   #snowclose{position:absolute;top:5px;right:7px;border:0;background:none;color:#a5222c;font-size:16px;cursor:pointer;padding:3px}
@@ -240,7 +242,7 @@
 <div id="fx"><div id="fxt">Chọn cách cây thông xuất hiện</div><div id="fxl"></div></div>
 <button id="skipbtn" title="Bỏ qua đoạn điện ảnh">Bỏ qua &#9197;</button>
 <button id="morebtn" title="Thêm tính năng">&#10022; Thêm</button>
-<div id="snowbubble" role="button" aria-label="Người tuyết dẫn chuyện, bấm để nghe tiếp"><button id="snowclose" aria-label="Đóng lời người tuyết">&times;</button><span id="snowtext"></span><small>Bấm để nghe tiếp</small></div>
+<div id="snowbubble" role="button" aria-label="Người tuyết dẫn chuyện, bấm để nghe tiếp"><svg id="snowavatar" viewBox="0 0 46 58" aria-hidden="true"><circle cx="23" cy="43" r="13" fill="#fff" stroke="#c9d8e8"/><circle cx="23" cy="24" r="9.5" fill="#fff" stroke="#c9d8e8"/><rect x="15" y="6" width="16" height="4" rx="2" fill="#2b2b30"/><rect x="17.5" y="0" width="11" height="8" rx="1.5" fill="#2b2b30"/><circle cx="19.5" cy="22" r="1.4" fill="#222"/><circle cx="26.5" cy="22" r="1.4" fill="#222"/><path d="M23 24 L31 26 L23 27.5 Z" fill="#e07b2a"/><path d="M18 29 Q23 32 28 29" stroke="#a5222c" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M27 31 L29 40" stroke="#a5222c" stroke-width="4" stroke-linecap="round"/><path d="M14 38 L4 30 M4 30 L1 26 M4 30 L8 25" stroke="#6b4a2c" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M32 38 L42 28 M42 28 L45 24 M42 28 L38 23" stroke="#6b4a2c" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="23" cy="40" r="1.6" fill="#333"/><circle cx="23" cy="46" r="1.6" fill="#333"/></svg><button id="snowclose" aria-label="Đóng lời người tuyết">&times;</button><span id="snowtext"></span><small>Bấm để nghe tiếp</small></div>
 <button id="backhome">&#8962; Quay lại toàn cảnh nhà</button>
 <div id="focuschips">
   <button data-focus="tree">Cây thông</button><button data-focus="fireplace">Lò sưởi</button>
@@ -405,7 +407,7 @@ const rgba = (c, f = 1, a = 1) => `rgba(${Math.min(255, c[0] * f | 0)},${Math.mi
 
 let T = -1;                           // thoi gian cua phan "dien anh" (giay), -1 = chua bat dau
 let state = 'closed';                 // closed -> opening -> reading -> cinema
-const TL = { comet0: .8, comet1: 2.3, grow0: 2.6, grow1: 11.5, lights0: 9.5, title: 12.5, free: 15, interact: 11.5 };
+const TL = { comet0: .6, comet1: 4.2, grow0: 2.6, grow1: 11.5, lights0: 9.5, title: 12.5, free: 15, interact: 11.5 };
 
 /* =====================================================================
    AM THANH (WebAudio tu tong hop, khong can file)
@@ -757,10 +759,10 @@ function frame(now) {
   view();
   if (T >= 0) {
     if (T > TL.comet0 && T < TL.comet1) {
-      const u = easeOut((T - TL.comet0) / (TL.comet1 - TL.comet0)), x = lerp(135, CXW, u), y = lerp(-30, 9, u);
+      const u = ease((T - TL.comet0) / (TL.comet1 - TL.comet0)), x = lerp(118, 30, u), y = lerp(-25, 18, u);
       for (let i = 0, n = Math.ceil(4 * (1 - u)); i < n; i++) spark(x, y, (Math.random() - .5) * 6, (Math.random() - .5) * 6, .7 + Math.random() * .6, .7 + Math.random() * .6, GOLDS[i % 4], 's', 2);
     }
-    if (T >= TL.comet1 && !burstDone) { burstDone = true; burst(CXW, 9, 15, 0); sparkleSound(); }
+    if (T >= TL.comet1 && !burstDone) { burstDone = true; burst(30, 18, 15, 0); sparkleSound(); }
     if (T > TL.title && !$('title').classList.contains('show')) $('title').classList.add('show'); // chu Merry Christmas giu lai ke ca khi an UI
     if (T > TL.free && !document.body.classList.contains('free')) { document.body.classList.add('free'); $('ui').classList.add('show'); }
   }
@@ -2134,14 +2136,16 @@ function makeGift(g, w, h, d, wrap, ribbonCol) {
   const spots = [
     [-6.55, 1.15, .58, .48, 0], [-2.15, 1.25, .5, .42, 0], [-6.35, -1.95, .44, .38, 0],
     [-2.35, -2.0, .54, .46, 0], [-3.35, 1.75, .48, .4, 0],
-    [-3.55, .55, .4, .34, 1.55], [-5.15, .35, .42, .36, 2.15], [-3.85, -1.55, .4, .34, 2.75],
-    [-4.95, -1.45, .38, .32, 3.35], [-4.35, .62, .36, .3, 3.8]];
+    [-3.73, .30, .4, .34, 1.55], [-5.03, .03, .42, .36, 2.15], [-3.90, -1.11, .4, .34, 2.75],
+    [-4.73, -.95, .38, .32, 3.35], [-4.23, -.15, .36, .3, 3.8]];
   B.allGifts.forEach((g, i) => {
     const [x, z, w, h, y0] = spots[i];
     const obj = makeGift(g, w, h, w * .92, wraps[i], ribCols[i]);
     obj.position.set(x, y0 || 0, z); obj.rotation.y = rr(-.5, .5);
-    if (y0) { const str = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .5, 5),
-      std({ color: 0xd4a437, roughness: .5 })); str.position.y = h + .32; obj.add(str); }
+    if (y0) { const str = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, .3, 5),
+      std({ color: 0xd4a437, roughness: .5 })); str.position.y = h + .2; obj.add(str);
+      const hook = new THREE.Mesh(new THREE.SphereGeometry(.032, 8, 6),
+        std({ color: 0xd4a437, roughness: .4, metalness: .5 })); hook.position.y = h + .36; obj.add(hook); }
     g.baseY3d = obj.position.y; world.add(obj);
   });
 }
@@ -2370,14 +2374,36 @@ function setViewIsolation() {
     B.allGifts.forEach(g => { if (g.obj3d) keep.add(g.obj3d); });
     Object.values(focusMarkers).forEach(m => keep.add(m));
     world.children.forEach(o => {
-      if (keep.has(o) || o === starGroup || o === burst) return;
+      if (keep.has(o) || o === starGroup || o === burst || o === starTrail) return;
       if (o.visible) { o.visible = false; hiddenByFocus.push(o); }
     });
   } else {
+    const ctxMap = { fireplace: ['fireplace','wreath','stocking'], wreath: ['fireplace','wreath','stocking'],
+      stocking: ['fireplace','wreath','stocking'], globe: ['globe','ginger'], ginger: ['globe','ginger'],
+      snowman: ['snowman','sleigh','reindeer'], sleigh: ['snowman','sleigh','reindeer'],
+      reindeer: ['snowman','sleigh','reindeer'], heroGift: ['heroGift','tree'] };
+    const ctx = focusedGift ? ['tree'] : (ctxMap[focusedName] || [focusedName]);
+    const keep = new Set([yardMesh, flyReindeer, starGroup, burst, starTrail]);
+    if (ctx.includes('tree')) { keep.add(treeDecor); keep.add(treeObj); keep.add(decorProxy); keep.add(finaleHalo);
+      B.allGifts.forEach(g => { if (g.obj3d) keep.add(g.obj3d); }); }
+    ctx.forEach(n => { if (itemRefs[n]) keep.add(itemRefs[n]); });
+    Object.values(focusMarkers).forEach(m => keep.add(m));
+    if (ctx.includes('fireplace')) mantelCandles.forEach(c => keep.add(c.group));
+    const yardCtx = ctx.includes('snowman');
     world.children.forEach(o => {
-      const big = o === window.__cottage ||
-        (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width > 8);
-      if (big && o.visible) { o.visible = false; hiddenByFocus.push(o); }
+      if (keep.has(o) || !o.visible) return;
+      let arch = o === window.__cottage || o.isSprite || o.isInstancedMesh;
+      if (!arch && o.isMesh && o.geometry && o.geometry.parameters) {
+        const q = o.geometry.parameters;
+        arch = Math.max(q.width || 0, q.height || 0, q.depth || 0) > 4.2 || (q.radius || 0) > 3.2;
+      }
+      if (!arch && o.position && (o.position.z < -2.2 || o.position.y > 5.6)) arch = true;
+      if (!arch && focusedGift && o.isMesh) arch = true;
+      if (!arch && !yardCtx && o.position && o.position.z > 7.4) arch = true;
+      if (!arch && Object.values(itemRefs).includes(o)) arch = true;
+      if (!arch && !ctx.includes('tree') &&
+          (o === treeDecor || o === treeObj || B.allGifts.some(g => g.obj3d === o))) arch = true;
+      if (arch) { o.visible = false; hiddenByFocus.push(o); }
     });
   }
 }
@@ -2521,7 +2547,7 @@ const hoverLight = new THREE.PointLight(0xffc37a, 0, 7, 1.8); scene.add(hoverLig
 function buildFocusItems() {
   Object.entries(FOCUS_DEFS).forEach(([name, def]) => {
     const g = new THREE.Group();
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8),
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, depthWrite: false }));
     const glowTex = canvasTex(64, 64, (c, w, h) => {
       const gr = c.createRadialGradient(32, 32, 2, 32, 32, 30);
@@ -2529,7 +2555,7 @@ function buildFocusItems() {
       c.fillStyle = gr; c.fillRect(0, 0, w, h);
     });
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false }));
-    glow.scale.setScalar(.42);
+    glow.scale.setScalar(.24);
     g.add(dot, glow);
     g.position.set(def.c[0] + def.ring * .55, def.c[1] + def.ring * .38, def.c[2] + .55);
     g.userData = { dot, glow, base: g.position.clone() };
@@ -2571,10 +2597,11 @@ function updateCamera(clock) {
   zoomCur += (zoomTarget - zoomCur) * (REDUCED ? 1 : 1 - Math.exp(-dt * 5.5));
   camTarget.lerp(camTargetGoal, REDUCED ? 1 : 1 - Math.exp(-dt * 4));
   const T = B.T;
-  const prog = T < 0 ? 0 : REDUCED ? 1 : easeIO((T - 2.6) / 3.2); // lui ra toan canh sau khi sao thap sang
-  const focusDist = (focusedName ? FOCUS_DEFS[focusedName].dist : focusedGift ? 3.4 : null) * (innerWidth < innerHeight ? 1.5 : 1);
+  const prog = T < 0 ? 0 : REDUCED ? 1 : easeIO((T - 4.2) / 3.4); // lui ra toan canh sau khi sao cham cay
+  if (!focusedName && !focusedGift && T >= 0 && T < 8) camTargetGoal.y = 4.05 - prog * 1.15;
+  const focusDist = (focusedName ? FOCUS_DEFS[focusedName].dist : focusedGift ? 4.3 : null) * (innerWidth < innerHeight ? 1.5 : 1);
   const dist = focusDist ? focusDist / zoomCur
-    : baseDist() * (REDUCED ? 1 : .8 + .2 * prog) / zoomCur;
+    : baseDist() * (REDUCED ? 1 : .94 + .06 * prog) / zoomCur;
   lastCamDist = dist;
   if (focusedName === 'reindeer' && reindeerObj)
     camTargetGoal.set(reindeerObj.position.x, 1.15, reindeerObj.position.z);
@@ -2618,12 +2645,14 @@ const starGroup = new THREE.Group();
   const core = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12),
     new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
   starGroup.add(core);
-  const spikeMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: .85,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  [[1.5, .16, 0], [.16, 1.5, 0], [1.05, .11, Math.PI / 4], [.11, 1.05, Math.PI / 4]].forEach(([w, h, rz]) => {
-    const sp = new THREE.Mesh(new THREE.PlaneGeometry(w, h), spikeMat);
-    sp.rotation.z = rz; starGroup.add(sp);
-  });
+  const starShape2 = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? .2 : .48, a = Math.PI / 2 + i * Math.PI / 5;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? starShape2.lineTo(x, y) : starShape2.moveTo(x, y); }
+  starShape2.closePath();
+  const starMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape2,
+    { depth: .08, bevelEnabled: true, bevelSize: .02, bevelThickness: .02 }),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+  starMesh.position.z = -.04; starGroup.add(starMesh);
   const glowTex = canvasTex(128, 128, (c) => {
     const gr = c.createRadialGradient(64, 64, 2, 64, 64, 62);
     gr.addColorStop(0, 'rgba(255,240,190,.95)'); gr.addColorStop(.4, 'rgba(255,214,130,.35)');
@@ -2632,7 +2661,7 @@ const starGroup = new THREE.Group();
   });
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true,
     blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.scale.setScalar(2.4); starGroup.add(glow);
+  glow.scale.setScalar(1.9); starGroup.add(glow);
   starGroup.visible = false; world.add(starGroup);
 }
 const starLight = new THREE.PointLight(0xffe2a0, 0, 16, 1.7); scene.add(starLight);
@@ -2649,45 +2678,66 @@ burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
 const burst = new THREE.Points(burstGeo, new THREE.PointsMaterial({ color: 0xffe9a8, size: .09,
   transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
 burst.visible = false; world.add(burst);
+const TRAIL_N = 30;
+const trailGeo = new THREE.BufferGeometry();
+const trailPos = new Float32Array(TRAIL_N * 3);
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+const starTrail = new THREE.Points(trailGeo, new THREE.PointsMaterial({ color: 0xffe9a8, size: .3,
+  transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+starTrail.visible = false; world.add(starTrail);
+const STAR_FROM = new THREE.Vector3(7.2, 12.4, 10.5);
+function starPath(k, out) {
+  out.lerpVectors(STAR_FROM, TREE_TOP, k);
+  out.z = STAR_FROM.z + (TREE_TOP.z - STAR_FROM.z) * k * k; // o phia truoc mai nha lau hon, khong bi mai che
+  out.y += Math.sin(k * Math.PI) * .3;
+  return out;
+}
 let introPhase = 'dark';
 function introStages(T) {
   if (REDUCED) { const k = easeIO((T - .4) / 1.8); return { ambient: .25 + .75 * k, tree: k, house: k, yard: k, star: 0, phase: T < .4 ? 'dark' : k < 1 ? 'house' : 'done' }; }
-  const tree = easeIO((T - 2.6) / .9), house = easeIO((T - 3.3) / 1.4), yard = easeIO((T - 4.3) / 1.2);
-  const phase = T < .8 ? 'dark' : T < 2.6 ? 'flying' : T < 3.5 ? 'impact' : T < 5.5 ? 'house' : 'done';
+  const tree = easeIO((T - 4.2) / 1.0), house = easeIO((T - 5.0) / 1.6), yard = easeIO((T - 6.2) / 1.2);
+  const phase = T < .6 ? 'dark' : T < 4.2 ? 'flying' : T < 5.2 ? 'impact' : T < 7.4 ? 'house' : 'done';
   return { ambient: .16 + .84 * Math.max(tree * .6, house), tree, house, yard, star: 1, phase };
 }
 function updateStar(T, clock) {
   const st = introStages(T); introPhase = st.phase;
-  if (REDUCED || T < .8 || T > 6.4) {
-    starGroup.visible = !REDUCED && T >= 2.6 && T <= 6.4;
+  if (REDUCED || T < .6 || T > 8.2) {
+    starGroup.visible = !REDUCED && T >= 4.2 && T <= 8.2;
+    starTrail.visible = false;
     if (starGroup.visible) { // sao o lai dinh cay, mo dan
       starGroup.position.copy(TREE_TOP);
-      starGroup.scale.setScalar(Math.max(.35, 1 - (T - 2.6) * .16));
-      starGroup.rotation.z = clock * .4;
+      starGroup.scale.setScalar(Math.max(.32, 1 - (T - 4.2) * .17));
+      starGroup.rotation.z = clock * .35;
     }
-  } else { // bay tu troi xuong dinh cay theo duong cong
-    const k = easeIO((T - .8) / 1.8);
-    const from = new THREE.Vector3(3.5, 11.5, 5.5);
-    starGroup.position.lerpVectors(from, TREE_TOP, k);
-    starGroup.position.y += Math.sin(k * Math.PI) * 1.1;
-    starGroup.scale.setScalar(.7 + k * .5 + Math.sin(clock * 9) * .06);
-    starGroup.rotation.z = clock * 1.6;
+  } else { // sao roi cham tu troi xuong dinh cay nhu sao bang, co vet sang
+    const k = easeIO((T - .6) / 3.6);
+    starPath(k, starGroup.position);
+    starGroup.scale.setScalar(.75 + k * .45 + Math.sin(clock * 7) * .04);
+    starGroup.rotation.z = clock * 1.1;
     starGroup.visible = true;
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < TRAIL_N; i++) {
+      starPath(Math.max(0, k - i * .02), tmp);
+      trailPos[i * 3] = tmp.x; trailPos[i * 3 + 1] = tmp.y; trailPos[i * 3 + 2] = tmp.z;
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+    starTrail.visible = true;
+    starTrail.material.opacity = .9 * Math.min(1, k * 4);
   }
   starLight.position.copy(starGroup.position);
-  const flash = REDUCED ? 0 : Math.exp(-Math.pow(T - 2.75, 2) / .09) * 55;
-  starLight.intensity = (starGroup.visible ? 14 : 0) + flash;
-  const bk = (T - 2.6) / 1.5;
+  const flash = REDUCED ? 0 : Math.exp(-Math.pow(T - 4.35, 2) / .18) * 16;
+  starLight.intensity = (starGroup.visible ? 9 : 0) + flash;
+  const bk = (T - 4.2) / 1.6;
   if (!REDUCED && bk > 0 && bk < 1) {
     burst.visible = true;
     for (let i = 0; i < BURST_N; i++) {
-      const v = burstVel[i], tt = bk * 1.5;
+      const v = burstVel[i], tt = bk * 1.6;
       burstPos[i * 3] = TREE_TOP.x + v[0] * tt;
       burstPos[i * 3 + 1] = TREE_TOP.y + v[1] * tt - .55 * tt * tt;
       burstPos[i * 3 + 2] = TREE_TOP.z + v[2] * tt;
     }
     burstGeo.attributes.position.needsUpdate = true;
-    burst.material.opacity = .95 * (1 - bk);
+    burst.material.opacity = .7 * (1 - bk);
   } else burst.visible = false;
   return st;
 }
@@ -2712,7 +2762,7 @@ function updateScene(dt, clock) {
   renderer.toneMappingExposure = (1.08 + dl * .12) * (.42 + .58 * intro.ambient);
   fireLight.intensity = (15 + Math.sin(clock * 9.3) * 2.4 + Math.sin(clock * 23.7) * 1.5) * nightK * intro.house;
   warmRoom.intensity = 20 * nightK * intro.house;
-  treeLight.intensity = (lightMode === 'still' ? 5 : 7 + Math.sin(clock * 2.4) * 1.6) * nightK * intro.tree;
+  treeLight.intensity = (lightMode === 'still' ? 3.6 : 4.6 + Math.sin(clock * 2.4) * 1.0) * nightK * intro.tree;
   updateTrain(clock);
   updateFeatures(dt, clock);
   if (treeBulbs) treeBulbs.material.color.setScalar(REDUCED || lightMode === 'still' ? .92 :
@@ -2725,15 +2775,16 @@ function updateScene(dt, clock) {
   });
   if (window.__roofBulbs) window.__roofBulbs.visible = dl < .75 && intro.yard > .25;
   (window.__winGlass || []).forEach(mt => mt.color.setHex(0xffb45e)
-    .lerp(new THREE.Color(dn.dusk > .4 ? 0xf2a65e : 0xbfe0f5), Math.max(dl, dn.dusk * .8)));
-  const hintsOn = focusedName !== 'tree' && (document.body.classList.contains('hints-on') ||
+    .lerp(new THREE.Color(dn.dusk > .4 ? 0xf2a65e : 0xbfe0f5), Math.max(dl, dn.dusk * .8))
+    .multiplyScalar(.18 + .82 * Math.max(intro.house, dl)));
+  const hintsOn = !focusedName && !focusedGift && (document.body.classList.contains('hints-on') ||
     !document.body.classList.contains('ui-hidden'));
   Object.entries(focusMarkers).forEach(([name, mk]) => {
     const active = name === focusedName || name === hoverName;
     const target = active ? 1 : hintsOn ? .75 + .25 * Math.sin(clock * 3.2) : 0;
     const { dot, glow, base } = mk.userData;
     dot.material.opacity += (target - dot.material.opacity) * Math.min(1, dt * 8);
-    glow.material.opacity = dot.material.opacity * .8;
+    glow.material.opacity = dot.material.opacity * .38;
     const sc = active ? 1.5 : 1 + (REDUCED ? 0 : .22 * Math.sin(clock * 3.2));
     mk.scale.setScalar(sc);
     if (name === 'reindeer' && reindeerObj)
@@ -2741,7 +2792,7 @@ function updateScene(dt, clock) {
     else mk.position.copy(base);
     const lab = focusLabels[name];
     if (lab) {
-      const show = (hintsOn || active) && T > 5.4 && name !== focusedName;
+      const show = hintsOn && T > 7.6;
       lab.style.opacity = show ? (active ? 1 : .85) : 0;
       if (show) {
         const v = mk.position.clone(); v.y += .22; v.project(camera);
@@ -2756,7 +2807,7 @@ function updateScene(dt, clock) {
       const c = hn === 'reindeer' && reindeerObj
         ? [reindeerObj.position.x, 1.2, reindeerObj.position.z] : FOCUS_DEFS[hn].c;
       hoverLight.position.set(c[0], c[1] + .6, c[2] + 1.2);
-      hoverLight.intensity += (7 - hoverLight.intensity) * Math.min(1, dt * 6);
+      hoverLight.intensity += (3.2 - hoverLight.intensity) * Math.min(1, dt * 6);
     } else hoverLight.intensity += (0 - hoverLight.intensity) * Math.min(1, dt * 6);
   }
   const mScale = REDUCED || lightMode === 'still' ? 0 : 1;
