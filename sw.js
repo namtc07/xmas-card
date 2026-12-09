@@ -5,7 +5,7 @@
    de nguoi dung nhan ban moi. */
 'use strict';
 
-const CACHE_VERSION = 'xmas-v6';
+const CACHE_VERSION = 'xmas-v7';
 
 /* Bat buoc: thieu mot file la cai dat that bai (addAll nguyen tu). */
 const CORE = [

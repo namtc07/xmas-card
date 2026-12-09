@@ -145,6 +145,15 @@
   #themebtn,#topperbtn,#treebtn,#fxbtn,#scenebtn,#globebtn,#trainbtn,#arbtn,#clearlayoutbtn,#sharelayoutbtn,.decorrow{display:none!important}
   #credits{font-size:11px;line-height:1.5;color:#cdd8f2;margin-top:9px}
   #credits a{color:#f6d27a}
+  #focuschips{position:fixed;z-index:10;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom));display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw;transition:opacity .8s}
+  body.cine.free:not(.ui-hidden) #focuschips,body.cine.free.hints-on #focuschips{display:flex}
+  body.cine.free.hints-on.ui-hidden #focuschips{opacity:.92}
+  #focuschips button{background:rgba(10,18,44,.62);border:1px solid rgba(246,210,122,.55);color:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;animation:chipPulse 2.2s ease-in-out infinite}
+  #focuschips button.on{background:rgba(246,210,122,.9);color:#3d2616;animation:none}
+  @keyframes chipPulse{0%,100%{box-shadow:0 0 0 rgba(246,210,122,0)}50%{box-shadow:0 0 12px rgba(246,210,122,.55)}}
+  #backhome{position:fixed;z-index:11;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));display:none;background:rgba(10,18,44,.72);border:1px solid rgba(246,210,122,.7);color:#f6e3ae;border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer}
+  body.focused #backhome{display:block}
+  @media (prefers-reduced-motion:reduce){#focuschips button{animation:none}}
   #snowbubble{position:fixed;z-index:11;left:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:min(78vw,320px);background:linear-gradient(#fffdf4,#f6e9ce);color:#3d2616;border:1px solid rgba(165,34,44,.35);border-radius:16px;padding:13px 34px 11px 15px;font-size:15px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .45s,transform .45s;cursor:pointer}
   #snowbubble.show{opacity:1;transform:none;pointer-events:auto}
   #snowbubble::after{content:'';position:absolute;left:34px;bottom:-8px;width:15px;height:15px;background:#f6e9ce;transform:rotate(45deg);border-right:1px solid rgba(165,34,44,.35);border-bottom:1px solid rgba(165,34,44,.35)}
@@ -220,6 +229,13 @@
 <button id="skipbtn" title="Bỏ qua đoạn điện ảnh">Bỏ qua &#9197;</button>
 <button id="morebtn" title="Thêm tính năng">&#10022; Thêm</button>
 <div id="snowbubble" role="button" aria-label="Người tuyết dẫn chuyện, bấm để nghe tiếp"><button id="snowclose" aria-label="Đóng lời người tuyết">&times;</button><span id="snowtext"></span><small>Bấm để nghe tiếp</small></div>
+<button id="backhome">&#8962; Quay lại toàn cảnh nhà</button>
+<div id="focuschips">
+  <button data-focus="tree">Cây thông</button><button data-focus="fireplace">Lò sưởi</button>
+  <button data-focus="snowman">Người tuyết</button><button data-focus="globe">Cầu tuyết</button>
+  <button data-focus="ginger">Nhà bánh gừng</button><button data-focus="sleigh">Xe trượt</button>
+  <button data-focus="reindeer">Tuần lộc</button><button data-focus="wreath">Vòng lá</button>
+</div>
 <div id="zoomctl"><button id="zoomin" title="Phóng to cận cảnh">+</button><button id="zoomout" title="Thu nhỏ toàn cảnh">&minus;</button></div>
 <div id="morepanel">
   <div class="panelh">Cây &amp; đèn</div>
@@ -785,7 +801,8 @@ glCv.addEventListener('pointermove', e => {
   if (dragging && window.__gl) { window.__gl.drag(e.movementX || 0, e.movementY || 0); glCv.style.cursor = 'grabbing'; return; }
   if (touching) touchBurst(e, 4);
   else if (T > TL.interact && Math.random() < .35) { const [wx, wy] = toWorld(e); spark(wx, wy, (Math.random() - .5) * 5, (Math.random() - .5) * 5 + 2, .7, .4, GOLDS[Math.random() * 4 | 0], 's', 6); }
-  hover = pick(e); glCv.style.cursor = hover ? 'pointer' : 'grab';
+  hover = pick(e); const hovItem = window.__gl && window.__gl.hoverAt ? window.__gl.hoverAt(e) : null;
+  glCv.style.cursor = (hover || hovItem) ? 'pointer' : 'grab';
 });
 let touching = false;
 function touchBurst(e, n = 26) {
@@ -807,7 +824,7 @@ glCv.addEventListener('pointerup', e => {
   if (AC) bell([NOTE.C6, NOTE.E5 * 2, NOTE.G5 * 2, NOTE.A5 * 2][Math.random() * 4 | 0], AC.currentTime, .05, 1.6);
   const g = pick(e);
   if (window.__shootHit && window.__shootHit(e.clientX, e.clientY)) dispatchEvent(new CustomEvent('xmas-wish'));
-  if (g) openGift(g);
+  if (g) { if (window.__gl && window.__gl.focusGift && !window.__gl.isGiftFocused(g)) window.__gl.focusGift(g); else openGift(g); }
   else if (window.__gl && window.__gl.pickExtra && window.__gl.pickExtra(e)) { /* nen / cau tuyet */ }
   else if (window.__gl && window.__gl.touchTree(e)) { if (AC) bell(NOTE.G5 * 2, AC.currentTime, .06, 2.2); $('card').classList.remove('show'); }
   else $('card').classList.remove('show');
@@ -931,7 +948,7 @@ const SNOW_LINES = [
   () => 'Đây là ngôi nhà Giáng sinh của bạn. Kéo nhẹ để ngắm quanh nhà nhé.',
   () => 'Lăn chuột hoặc chụm hai ngón để phóng to cận cảnh, thu nhỏ xem toàn cảnh.',
   () => 'Bấm vào từng hộp quà, mỗi hộp giấu một lời chúc nhỏ.',
-  () => 'Bấm vào phòng khách, bàn trà hay sân trước để xem cận cảnh từng góc.',
+  () => 'Bấm vào cây, lò sưởi hay người tuyết để xem cận cảnh; kéo để xoay trọn vòng quanh vật, bấm lại để kích hoạt.',
   () => 'Chúc bạn một Giáng sinh thật ấm. Mình ở đây vẫy tay chào bạn.',
 ];
 let snowIdx = -1, snowTimer = null, snowStarted = false;
@@ -949,7 +966,16 @@ $('snowclose').addEventListener('click', e => { e.stopPropagation(); snowClose()
 window.__snowmanGuide = { next: () => snowShow(snowIdx + 1), close: snowClose,
   start: () => { snowStarted = true; snowShow(0); },
   get idx() { return snowIdx; }, get visible() { return $('snowbubble').classList.contains('show'); } };
+document.querySelectorAll('#focuschips button').forEach(btn => {
+  btn.onclick = () => { if (window.__gl) window.__gl.focusItem(btn.dataset.focus); };
+});
+$('backhome').onclick = () => { if (window.__gl) window.__gl.focusItem('home'); };
+let hintsShown = false;
 setInterval(() => {
+  if (!hintsShown && state === 'cinema' && T > TL.free) {
+    hintsShown = true; document.body.classList.add('hints-on');
+    setTimeout(() => document.body.classList.remove('hints-on'), 12000);
+  }
   if (!snowStarted && state === 'cinema' && T > TL.free) { snowStarted = true; snowShow(0); }
 }, 700);
 
@@ -1677,6 +1703,7 @@ function playAnim(gltf, name, speed = 1) {
   return action;
 }
 let heroGiftAction = null, globeAction = null, snowmanObj = null, reindeerObj = null, treeObj = null;
+const itemRefs = {};
 const focusZones = [];
 async function buildModels() {
   const [tree, gifts, snowman, fireplace, wreath, stocking, globe, ginger, sleigh, reindeer, candy, ornaments] =
@@ -1686,10 +1713,10 @@ async function buildModels() {
   // phong khach
   treeObj = place(tree, -3.7, 0, -.7, 2.05); treeObj.traverse(m => { if (m.isMesh) m.castShadow = true; });
   playAnim(tree, 'Twinkle');
-  place(fireplace, -.35, 0, -1.66, 2.15);
+  itemRefs.fireplace = place(fireplace, -.35, 0, -1.66, 2.15);
   playAnim(fireplace, 'Burn');
-  place(wreath, -.35, 4.35, -2.02, 1.9);
-  place(stocking, 1.35, 1.9, -1.95, 1.45, .15);
+  itemRefs.wreath = place(wreath, -.35, 4.35, -2.02, 1.9);
+  itemRefs.stocking = place(stocking, 1.35, 1.9, -1.95, 1.45, .15);
   const stock2 = stocking.scene.clone(true);
   stock2.position.set(-2.05, 1.9, -1.95); stock2.scale.setScalar(1.45); stock2.rotation.y = -.15;
   stock2.traverse(m => { if (m.isMesh) m.castShadow = true; }); world.add(stock2);
@@ -1698,7 +1725,7 @@ async function buildModels() {
   if (heroGiftAction) { heroGiftAction.paused = true; heroGiftAction.time = 0; }
   window.__heroGift = hero;
   // goc bep / ban tra
-  place(ginger, 3.1, 1.1, -.75, 1.75, .25);
+  itemRefs.ginger = place(ginger, 3.1, 1.1, -.75, 1.75, .25);
   const globeObj = place(globe, 4.75, 1.1, -.3, 2.3);
   globeAction = playAnim(globe, 'Swirl', .7);
   window.__globeObj = globeObj;
@@ -1708,9 +1735,12 @@ async function buildModels() {
   // san truoc
   snowmanObj = place(snowman, 4.35, -.22, 3.9, 1.25, -.35); snowmanObj.traverse(m => { if (m.isMesh) m.castShadow = true; });
   playAnim(snowman, 'Wave');
-  place(sleigh, -4.15, -.22, 4.35, 1.05, .85);
+  itemRefs.sleigh = place(sleigh, -4.15, -.22, 4.35, 1.05, .85);
   reindeerObj = place(reindeer, -2.6, -.22, 5.1, 1.02, Math.PI / 2);
   playAnim(reindeer, 'Walk');
+  itemRefs.tree = treeObj; itemRefs.snowman = snowmanObj;
+  itemRefs.reindeer = reindeerObj; itemRefs.globe = window.__globeObj; itemRefs.heroGift = window.__heroGift;
+  buildFocusItems();
   focusZones.push(
     { name: 'living', c: new THREE.Vector3(-2.4, 2.1, -.6), zoom: 1.85, r: 3.4 },
     { name: 'kitchen', c: new THREE.Vector3(3.7, 1.7, -.55), zoom: 2.0, r: 2.4 },
@@ -1791,6 +1821,39 @@ if (postOn) {
   composer.addPass(new OutputPass());
 }
 
+/* ===== focus tung vat: orbit 360 quanh vat ===== */
+const FOCUS_DEFS = {
+  tree:      { label: 'Cây thông',    c: [-3.7, 2.35, -.7],  dist: 6.8, ring: 1.7 },
+  fireplace: { label: 'Lò sưởi',      c: [-.35, 1.7, -1.5], dist: 5.2, ring: 1.5 },
+  snowman:   { label: 'Người tuyết',  c: [4.35, 1.25, 3.9], dist: 4.6, ring: .95 },
+  globe:     { label: 'Cầu tuyết',    c: [4.75, 1.75, -.3], dist: 3.4, ring: .55 },
+  ginger:    { label: 'Nhà bánh gừng',c: [3.1, 1.85, -.75],  dist: 3.8, ring: .8 },
+  sleigh:    { label: 'Xe trượt',     c: [-4.15, .75, 4.35],dist: 5.2, ring: 1.5 },
+  reindeer:  { label: 'Tuần lộc',     c: [0, 1.05, 5.7],    dist: 4.8, ring: 1.1 },
+  wreath:    { label: 'Vòng lá',      c: [-.35, 4.35, -1.95],dist: 3.6, ring: .8 },
+  stocking:  { label: 'Tất treo',     c: [1.35, 2.1, -1.9], dist: 3.2, ring: .55 },
+  heroGift:  { label: 'Quà lớn',      c: [-1.75, .55, .15], dist: 3.6, ring: .8 },
+};
+let focusedName = null, focusedGift = null, hoverName = null;
+const focusMarkers = {};
+function buildFocusItems() {
+  Object.entries(FOCUS_DEFS).forEach(([name, def]) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(def.ring, .028, 8, 44),
+      new THREE.MeshBasicMaterial({ color: 0xf6d27a, transparent: true, opacity: 0, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(def.c[0], Math.max(.06, def.c[1] - def.ring - .55), def.c[2]);
+    ring.userData.baseY = ring.position.y;
+    world.add(ring); focusMarkers[name] = ring;
+  });
+}
+function setFocusedUI() {
+  document.body.classList.toggle('focused', !!focusedName || !!focusedGift);
+  document.querySelectorAll('#focuschips button').forEach(b =>
+    b.classList.toggle('on', b.dataset.focus === focusedName));
+  const back = document.getElementById('backhome');
+  if (back) back.innerHTML = '&#8962; Quay lại toàn cảnh nhà' +
+    (focusedName ? ' · đang xem ' + FOCUS_DEFS[focusedName].label : focusedGift ? ' · đang xem quà' : '');
+}
 /* ===== camera: toan canh nha, xoay nhe, zoom, focus phong ===== */
 let yawUser = 0, pitchUser = 0, mouseNX = 0, mouseNY = 0, prevCamMs = 0;
 let zoomTarget = 1, zoomCur = 1, lastCamDist = 0;
@@ -1811,9 +1874,14 @@ function updateCamera(clock) {
   camTarget.lerp(camTargetGoal, REDUCED ? 1 : 1 - Math.exp(-dt * 4));
   const T = B.T;
   const prog = T < 0 ? 0 : easeIO(T / 6);            // bay vao nha sau khi mo thu
-  const dist = baseDist() * (REDUCED ? 1 : 1.45 - .45 * prog) / zoomCur;
+  const focusDist = focusedName ? FOCUS_DEFS[focusedName].dist : focusedGift ? 3.4 : null;
+  const dist = focusDist ? focusDist / zoomCur
+    : baseDist() * (REDUCED ? 1 : 1.45 - .45 * prog) / zoomCur;
   lastCamDist = dist;
-  const yaw = Math.max(-.42, Math.min(.42, yawUser)) + (REDUCED ? 0 : mouseNX * .03);
+  if (focusedName === 'reindeer' && reindeerObj)
+    camTargetGoal.set(reindeerObj.position.x, 1.05, reindeerObj.position.z);
+  const yaw = (focusedName || focusedGift ? yawUser : Math.max(-.42, Math.min(.42, yawUser)))
+    + (REDUCED ? 0 : mouseNX * .03);
   const pitch = Math.max(-.06, Math.min(.34, .13 + pitchUser)) - (REDUCED ? 0 : mouseNY * .02);
   camera.position.set(
     camTarget.x + Math.sin(yaw) * Math.cos(pitch) * dist,
@@ -1821,11 +1889,25 @@ function updateCamera(clock) {
     camTarget.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(camTarget);
 }
-function focusRoom(name) {
-  const z = focusZones.find(f => f.name === name);
-  if (!z) { camTargetGoal.set(0, 2.35, 0); zoomTarget = 1; return 'home'; }
-  camTargetGoal.copy(z.c); zoomTarget = z.zoom;
-  return name;
+function focusItem(name) {
+  if (!FOCUS_DEFS[name]) {   // home / phong cu -> toan canh
+    const z = focusZones.find(f => f.name === name);
+    focusedName = null; focusedGift = null;
+    if (z) { camTargetGoal.copy(z.c); zoomTarget = z.zoom; }
+    else { camTargetGoal.set(0, 2.35, 0); zoomTarget = 1; yawUser = 0; pitchUser = 0; }
+    setFocusedUI(); return name;
+  }
+  focusedName = name; focusedGift = null;
+  const def = FOCUS_DEFS[name];
+  camTargetGoal.set(...def.c); zoomTarget = 1; yawUser = 0; pitchUser = .02;
+  setFocusedUI(); return name;
+}
+function focusRoom(name) { return focusItem(name); }
+function focusGift(g) {
+  focusedGift = g; focusedName = null;
+  const v = new THREE.Vector3(); g.obj3d.getWorldPosition(v);
+  camTargetGoal.set(v.x, v.y + g.h3d * .7, v.z); zoomTarget = 1; yawUser = 0; pitchUser = .05;
+  setFocusedUI(); return true;
 }
 
 /* ===== cap nhat canh ===== */
@@ -1849,6 +1931,16 @@ function updateScene(dt, clock) {
   warmRoom.intensity = 20 * nightK;
   treeLight.intensity = (lightMode === 'still' ? 5 : 7 + Math.sin(clock * 2.4) * 1.6) * nightK;
   if (window.__roofBulbs) window.__roofBulbs.visible = dl < .75;
+  const hintsOn = document.body.classList.contains('hints-on') ||
+    !document.body.classList.contains('ui-hidden');
+  Object.entries(focusMarkers).forEach(([name, ring]) => {
+    const active = name === focusedName || name === hoverName;
+    const target = active ? .95 : hintsOn ? .5 + .3 * Math.sin(clock * 3.2) : 0;
+    ring.material.opacity += (target - ring.material.opacity) * Math.min(1, dt * 8);
+    const sc = 1 + (REDUCED ? 0 : .07 * Math.sin(clock * 3.2));
+    ring.scale.setScalar(active ? 1.12 : sc);
+    if (name === 'reindeer' && reindeerObj) ring.position.set(reindeerObj.position.x, .06, reindeerObj.position.z);
+  });
   const mScale = REDUCED || lightMode === 'still' ? 0 : 1;
   mixers.forEach(m => m.update(dt * mScale));
   if (reindeerObj && !REDUCED) {   // tuan loc di quanh san truoc
@@ -1966,8 +2058,17 @@ window.__gl = {
   setZoom: z => { zoomTarget = Math.max(.62, Math.min(2.6, z)); return zoomTarget; },
   get zoom() { return zoomCur; }, get zoomTarget() { return zoomTarget; },
   get camDist() { return lastCamDist; },
-  focusRoom,
-  orbitBy: dyaw => { yawUser = Math.max(-.42, Math.min(.42, yawUser + dyaw)); },
+  focusRoom, focusItem, focusGift,
+  get focused() { return focusedName; },
+  isGiftFocused: g => focusedGift === g,
+  hoverAt: e => {
+    const ray = rayFrom(e);
+    for (const [name, obj] of Object.entries(itemRefs)) {
+      if (obj && ray.intersectObject(obj, true).length) { hoverName = name; return name; }
+    }
+    hoverName = null; return null;
+  },
+  orbitBy: dyaw => { yawUser = (focusedName || focusedGift) ? yawUser + dyaw : Math.max(-.42, Math.min(.42, yawUser + dyaw)); },
   dropDecor: () => false, placeDecor: () => false, clearDecor: () => true,
   get lastDecor() { return null; }, get decorCount() { return 0; },
   setTopper: n => n, setTreeShape: n => n, setScene: n => n,
@@ -1977,22 +2078,17 @@ window.__gl = {
   get candleStates() { return [true, true]; }, toggleCandle: () => true,
   pickExtra: e => {
     const ray = rayFrom(e);
-    if (window.__globeObj && ray.intersectObject(window.__globeObj, true).length) {
-      if (globeAction) { globeAction.reset(); globeAction.play(); }
-      focusRoom('kitchen'); return 'globe';
+    for (const [name, obj] of Object.entries(itemRefs)) {
+      if (!obj || !ray.intersectObject(obj, true).length) continue;
+      if (focusedName !== name) { focusItem(name); return 'focus:' + name; }
+      // bam lai khi da focus -> kich hoat
+      if (name === 'globe' && globeAction) { globeAction.reset(); globeAction.play(); }
+      else if (name === 'snowman' && window.__snowmanGuide) window.__snowmanGuide.next();
+      else if (name === 'heroGift' && heroGiftAction) {
+        heroGiftAction.paused = false; heroGiftAction.reset(); heroGiftAction.play();
+      }
+      return 'activate:' + name;
     }
-    if (snowmanObj && ray.intersectObject(snowmanObj, true).length) {
-      if (window.__snowmanGuide) window.__snowmanGuide.next();
-      focusRoom('yard'); return 'snowman';
-    }
-    if (window.__heroGift && ray.intersectObject(window.__heroGift, true).length) {
-      if (heroGiftAction) { heroGiftAction.paused = false; heroGiftAction.reset(); heroGiftAction.play(); }
-      focusRoom('living'); return 'hero-gift';
-    }
-    // bam phong de zoom can canh, bam san/nen de ve toan canh
-    const pt = ray.ray.at(12, new THREE.Vector3());
-    const zone = focusZones.find(z => pt.distanceTo(z.c) < z.r + 2.2);
-    if (zone) { focusRoom(zone.name); return zone.name; }
     return null;
   },
   touchTree: e => {
@@ -2003,11 +2099,12 @@ window.__gl = {
       60 - hit.point.y * 9 + (Math.random() - .5) * 3,
       (Math.random() - .5) * 5, 3 + Math.random() * 8, 1.3 + Math.random(), .5 + Math.random() * .6,
       [255, 255, 255], 'c', 7);
-    focusRoom('living');
+    if (focusedName !== 'tree') focusItem('tree');
     return true;
   },
   drag: (dx, dy) => {
-    yawUser = Math.max(-.42, Math.min(.42, yawUser - dx * .0032));
+    yawUser = (focusedName || focusedGift) ? yawUser - dx * .005
+      : Math.max(-.42, Math.min(.42, yawUser - dx * .0032));
     pitchUser = Math.max(-.18, Math.min(.22, pitchUser + dy * .0022));
   },
   releaseDrag: () => {},
