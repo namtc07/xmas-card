@@ -1,0 +1,4 @@
+3D models by vinish.dev (https://vinish.dev/free-3d-models/christmas), CC BY 4.0:
+"Christmas Tree", "Gift Boxes", "Snowman", "Fireplace", "Wreath", "Stocking",
+"Snow Globe", "Gingerbread House", "Sleigh", "Reindeer", "Candy Canes", "Ornaments".
+Models were compressed with gltfpack (meshopt) and arranged in a dollhouse scene; geometry otherwise unchanged.

@@ -5,12 +5,17 @@
    de nguoi dung nhan ban moi. */
 'use strict';
 
-const CACHE_VERSION = 'xmas-v5';
+const CACHE_VERSION = 'xmas-v6';
 
 /* Bat buoc: thieu mot file la cai dat that bai (addAll nguyen tu). */
 const CORE = [
   './',
   './index.html',
+  './models-data.js',
+  './CREDITS.txt',
+  './three/addons/loaders/GLTFLoader.js',
+  './three/addons/libs/meshopt_decoder.module.js',
+  './three/addons/utils/BufferGeometryUtils.js',
   './three/three.module.min.js',
   './three/addons/geometries/RoundedBoxGeometry.js',
   './three/addons/postprocessing/EffectComposer.js',
