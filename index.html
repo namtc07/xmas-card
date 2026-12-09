@@ -20,6 +20,16 @@
   #cv{z-index:0}#gl{z-index:1;touch-action:none}#fx2d{z-index:2;pointer-events:none}
   #loading{position:fixed;z-index:11;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(10,18,44,.6);border:1px solid rgba(246,210,122,.4);color:#f6e3ae;border-radius:999px;padding:7px 16px;font-size:13px;letter-spacing:.06em;pointer-events:none;transition:opacity .7s ease}
   #loading.done{opacity:0}
+  body.focused:not(.tree-view) #title{opacity:0!important;transform:translateY(10px)}
+  body.title-faded:not(.tree-view) #title{opacity:0!important;transform:translateY(10px);transition:opacity 2.8s ease,transform 2.8s ease}
+  body.tree-view #title{left:3.5vw;width:27vw;top:24vh}
+  #loadgate{position:fixed;z-index:15;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;align-items:center;gap:10px;background:rgba(8,15,38,.88);border:1px solid rgba(246,210,122,.65);color:#f6e3ae;border-radius:999px;padding:10px 18px;font-size:13.5px;box-shadow:0 12px 34px rgba(0,0,0,.45);white-space:nowrap}
+  #loadgate.show{display:flex}
+  #loadgate .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(246,210,122,.3);border-top-color:#f6d27a;animation:lgspin .8s linear infinite}
+  @keyframes lgspin{to{transform:rotate(360deg)}}
+  #loadbar{width:110px;height:5px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+  #loadfill{height:100%;width:0;background:#f6d27a;border-radius:99px;transition:width .35s ease}
+  @media (prefers-reduced-motion:reduce){#loadgate .spin{animation:none}}
   /* snapbtn/fxbtn/pick nam trong panel Them (gom UI) */
   #morebtn{display:none;position:fixed;z-index:9;right:14px;bottom:calc(62px + env(safe-area-inset-bottom));background:rgba(10,18,44,.55);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:20px;padding:7px 14px;font-size:13px;cursor:pointer;transition:opacity .5s}
   body.cine #morebtn{display:block}
@@ -185,7 +195,8 @@
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
 <canvas id="fx2d"></canvas>
-<div id="loading">&#10052; Đang dựng cây thông&hellip;</div>
+<div id="loading">&#10052; Đang dựng ngôi nhà&hellip;</div>
+<div id="loadgate" role="status" aria-live="polite"><span class="spin"></span><span id="loadtext">Đang dựng ngôi nhà… 0%</span><span id="loadbar"><span id="loadfill"></span></span></div>
 
 <div id="stage">
   <div class="envwrap" id="env">
@@ -589,14 +600,26 @@ function drawShoot(dt) {
 }
 
 /* Ong gia Noel bay qua trang */
-let santaNext = 5, santaT = -1, santaDir = -1;   // bay qua lai 2 huong, thuong xuyen hon
+let santaNext = 5, santaT = -1, santaDir = -1;
+window.__forceSanta = () => { santaT = .42; santaDir = 1; window.__santaFreeze = true; };   // bay qua lai 2 huong, thuong xuyen hon
 function drawSanta(dt, t) {
   if (santaT < 0) { santaNext -= dt; if (santaNext > 0) return; santaT = 0; santaDir = -santaDir; }   // moi lan doi huong
-  santaT += dt / 13; if (santaT >= 1) { santaT = -1; santaNext = 9 + Math.random() * 8; return; }
+  if (!window.__santaFreeze) santaT += dt / 13; if (santaT >= 1) { santaT = -1; santaNext = 9 + Math.random() * 8; return; }
   const dir = santaDir;
-  const u = Math.min(1.15, Math.max(.55, Math.min(W, H) / 850));
-  const x = (dir > 0 ? lerp(-.18, 1.18, santaT) : lerp(1.18, -.18, santaT)) * W, y = H * (dir > 0 ? .27 - .13 * santaT : .15 + .12 * santaT) + Math.sin(t * 2.2) * 4 * u;
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir * u, u); ctx.fillStyle = '#101c38'; ctx.strokeStyle = '#101c38';
+  const u = Math.min(2.1, Math.max(1.05, Math.min(W, H) / 430));
+  const x = (dir > 0 ? lerp(-.18, 1.18, santaT) : lerp(1.18, -.18, santaT)) * W, y = H * (dir > 0 ? .125 - .03 * santaT : .095 + .03 * santaT) + Math.sin(t * 2.2) * 4 * u;
+  // hao quang trang + vet sao sau xe de nhin ro ban dem
+  const halo = ctx.createRadialGradient(x, y, 4, x, y, 150 * u);
+  halo.addColorStop(0, 'rgba(255,244,200,.5)'); halo.addColorStop(.45, 'rgba(255,220,150,.18)'); halo.addColorStop(1, 'rgba(255,220,150,0)');
+  ctx.fillStyle = halo; ctx.fillRect(x - 150 * u, y - 150 * u, 300 * u, 300 * u);
+  for (let i = 0; i < 16; i++) {
+    const tx = x - dir * (55 + i * 13) * u, ty = y + Math.sin(t * 3 + i) * 7 * u + i * 1.6 * u;
+    ctx.fillStyle = `rgba(255,233,168,${.85 - i * .045})`;
+    ctx.beginPath(); ctx.arc(tx, ty, Math.max(1.2, (3.4 - i * .14) * u), 0, 7); ctx.fill();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir * u, u);
+  ctx.shadowColor = 'rgba(255,220,150,.95)'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#b07a45'; ctx.strokeStyle = '#e8c898';
   const deer = (dx, dy, ph) => {                       // tuan loc
     ctx.save(); ctx.translate(dx, dy);
     ctx.beginPath(); ctx.ellipse(0, 0, 17, 7, -.12, 0, 7); ctx.fill();
@@ -617,13 +640,15 @@ function drawSanta(dt, t) {
   ctx.moveTo(-42, 8); ctx.quadraticCurveTo(-46, -6, -34, -8); ctx.lineTo(28, -6);
   ctx.quadraticCurveTo(40, -4, 36, 8); ctx.quadraticCurveTo(0, 16, -42, 8); ctx.fill();
   ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-48, 16); ctx.quadraticCurveTo(0, 22, 44, 12); ctx.quadraticCurveTo(52, 10, 50, 2); ctx.stroke();
-  ctx.fillStyle = '#8e1a24';                            // ong gia Noel
+  ctx.fillStyle = '#d8263a';                            // ong gia Noel
   ctx.beginPath(); ctx.ellipse(-8, -18, 13, 15, .25, 0, 7); ctx.fill();
   ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(2, -34, 8, 0, 7); ctx.fill();
   ctx.fillStyle = '#f6f2e8'; ctx.beginPath(); ctx.ellipse(6, -27, 7, 9, -.4, 0, 7); ctx.fill();   // rau
   ctx.fillStyle = '#c2303a'; ctx.beginPath(); ctx.moveTo(-7, -38); ctx.quadraticCurveTo(2, -52, 16, -44); ctx.quadraticCurveTo(6, -40, 10, -36); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(16, -44, 3.4, 0, 7); ctx.fill();
-  ctx.fillStyle = '#274b73'; ctx.fillRect(-34, -22, 18, 16);                     // tui qua
+  ctx.fillStyle = '#1f7a5c'; ctx.fillRect(-34, -22, 18, 16);                     // tui qua
+  ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(38, 2, 4.5, 0, 7); ctx.fill(); // den xe
+  ctx.strokeStyle = '#f6d27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-46, 16); ctx.quadraticCurveTo(0, 24, 48, 12); ctx.stroke();
   ctx.restore();
   if (Math.random() < dt * 22) { const [wx, wy] = [(x - W / 2 - pan[0]) / S + 50, (y - H / 2 - pan[1]) / S + 62]; spark(wx - 4 * dir, wy + 2, -3 * dir, 2, .9, .4, GOLDS[Math.random() * 4 | 0], 's', 2); }
 }
@@ -729,7 +754,7 @@ function frame(now) {
   if (state === 'cinema') T += dt;
   ctx = bgCtx; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawBackground(clock); drawShoot(dt);
-  view(); drawSanta(dt, clock);
+  view();
   if (T >= 0) {
     if (T > TL.comet0 && T < TL.comet1) {
       const u = easeOut((T - TL.comet0) / (TL.comet1 - TL.comet0)), x = lerp(135, CXW, u), y = lerp(-30, 9, u);
@@ -746,7 +771,7 @@ function frame(now) {
   ctx.save(); ctx.translate(W / 2 + pan[0], H / 2 + pan[1]); ctx.scale(S, S); ctx.translate(-50, -62);
   drawParticles(dt);
   ctx.restore();
-  drawBokehSnow(clock, dt);
+  drawBokehSnow(clock, dt); drawSanta(dt, clock); // ve tren lop phu de khong bi mai nha che
   rafId = requestAnimationFrame(frame);
 }
 let rafId = 0;
@@ -799,7 +824,7 @@ const glCv = $('gl');
 let downAt = null, dragging = false;
 glCv.addEventListener('pointermove', e => {
   if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 7) dragging = true;
-  if (dragging && window.__gl) { window.__gl.drag(e.movementX || 0, e.movementY || 0); glCv.style.cursor = 'grabbing'; return; }
+  if (dragging && window.__gl) { $('card').classList.remove('show'); window.__gl.drag(e.movementX || 0, e.movementY || 0); glCv.style.cursor = 'grabbing'; return; }
   if (touching) touchBurst(e, 4);
   else if (T > TL.interact && Math.random() < .35) { const [wx, wy] = toWorld(e); spark(wx, wy, (Math.random() - .5) * 5, (Math.random() - .5) * 5 + 2, .7, .4, GOLDS[Math.random() * 4 | 0], 's', 6); }
   hover = pick(e); const hovItem = window.__gl && window.__gl.hoverAt ? window.__gl.hoverAt(e) : null;
@@ -825,7 +850,7 @@ glCv.addEventListener('pointerup', e => {
   if (AC) bell([NOTE.C6, NOTE.E5 * 2, NOTE.G5 * 2, NOTE.A5 * 2][Math.random() * 4 | 0], AC.currentTime, .05, 1.6);
   const g = pick(e);
   if (window.__shootHit && window.__shootHit(e.clientX, e.clientY)) dispatchEvent(new CustomEvent('xmas-wish'));
-  if (g) { if (window.__gl && window.__gl.focusGift && !window.__gl.isGiftFocused(g)) window.__gl.focusGift(g); else openGift(g); }
+  if (g) { if (window.__gl && window.__gl.focusGift && !window.__gl.isGiftFocused(g)) { $('card').classList.remove('show'); window.__gl.focusGift(g); } else openGift(g); }
   else if (window.__gl && window.__gl.pickExtra && window.__gl.pickExtra(e)) { /* nen / cau tuyet */ }
   else if (window.__gl && window.__gl.touchTree(e)) { if (AC) bell(NOTE.G5 * 2, AC.currentTime, .06, 2.2); $('card').classList.remove('show'); }
   else $('card').classList.remove('show');
@@ -849,8 +874,19 @@ function replayTree() { T = 0; burstDone = false; parts.length = 0; $('card').cl
 $('fxl').addEventListener('click', e => { const b = e.target.closest('.fxc'); if (!b) return; EFFECT = b.dataset.id; hideFx(); if (state !== 'cinema') startCinema(); else replayTree(); });
 $('fxbtn').onclick = () => { $('fx').classList.contains('show') ? hideFx() : showFx('replay'); };
 addEventListener('keydown', e => { if (e.key === 'Escape') hideFx(); });
+let pendingCinema = false;
+function updateLoadGate() {
+  const pct = Math.round((window.__modelProgress || 0) * 100);
+  $('loadtext').textContent = `Đang dựng ngôi nhà… ${pct}%`;
+  $('loadfill').style.width = pct + '%';
+  $('loadgate').classList.toggle('show', !window.__modelsReady && (pendingCinema || state === 'reading'));
+}
+window.__onModelsReady = () => { updateLoadGate(); if (pendingCinema) { pendingCinema = false; startCinema(); } };
+setInterval(updateLoadGate, 350);
 function startCinema() {
-  if (state === 'cinema') return; state = 'cinema'; clearInterval(typing); hideFx(); T = 0;
+  if (state === 'cinema') return;
+  if (!window.__modelsReady) { pendingCinema = true; updateLoadGate(); return; }
+  state = 'cinema'; clearInterval(typing); hideFx(); T = 0;
   $('stage').classList.add('gone'); document.body.classList.add('cine');
   $('ttl').textContent = CONFIG.title.replace(' ', '\n');
 }
@@ -971,8 +1007,14 @@ document.querySelectorAll('#focuschips button').forEach(btn => {
   btn.onclick = () => { if (window.__gl) window.__gl.focusItem(btn.dataset.focus); };
 });
 $('backhome').onclick = () => { if (window.__gl) window.__gl.focusItem('home'); };
-let hintsShown = false;
+let hintsShown = false, homeSince = 0;
 setInterval(() => {
+  const atHome = state === 'cinema' && document.body.classList.contains('free') &&
+    !document.body.classList.contains('focused');
+  if (atHome && document.body.classList.contains('ui-hidden')) {
+    if (!homeSince) homeSince = performance.now();
+    document.body.classList.toggle('title-faded', performance.now() - homeSince > 6000);
+  } else { homeSince = 0; document.body.classList.remove('title-faded'); }
   if (!hintsShown && state === 'cinema' && T > TL.free) {
     hintsShown = true; document.body.classList.add('hints-on');
     setTimeout(() => document.body.classList.remove('hints-on'), 12000);
@@ -1052,7 +1094,7 @@ window.__xmasBridge = {
     return Math.min(1, sum / 38 / 190);
   },
   get T() { return T; }, get EFFECT() { return EFFECT; }, get state() { return state; },
-  get openedCount() { return openedCount; },
+  get openedCount() { return openedCount; }, get pendingCinema() { return pendingCinema; },
 };
 $('snapbtn').onclick = () => { if (window.__gl) window.__gl.snapshot(); };
 $('skipbtn').onclick = () => { T = Math.max(T, TL.free + .1); };
@@ -1546,7 +1588,7 @@ sunLight.shadow.bias = -0.0006; sunLight.shadow.radius = 3;
 scene.add(sunLight);
 const fireLight = new THREE.PointLight(0xff8a3d, 16, 9, 1.9); fireLight.position.set(-.7, 1.5, -1.2); scene.add(fireLight);
 const warmRoom = new THREE.PointLight(0xffc37a, 20, 15, 1.8); warmRoom.position.set(0, 5.6, 2.8); scene.add(warmRoom);
-const treeLight = new THREE.PointLight(0xffb45e, 7, 7, 2); treeLight.position.set(-5.1, 2.8, .7); scene.add(treeLight);
+const treeLight = new THREE.PointLight(0xffb45e, 7, 7, 2); treeLight.position.set(-4.35, 2.9, .9); scene.add(treeLight);
 
 const world = new THREE.Group(); scene.add(world);
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -1556,7 +1598,7 @@ function box(w, h, d, mat, x, y, z, parent = world) {
 }
 
 /* ===== nha cat mat truoc ===== */
-const HW = 14.6, HH = 7.4, WALLZ = -2.95;
+const HW = 17.4, HH = 7.4, WALLZ = -2.95;
 const wallMat = std({ map: wallTex, roughness: .95 });
 const trimMat = std({ color: 0x6b4a2c, roughness: .8 });
 const creamMat = std({ color: 0xf3ead2, roughness: .85 });
@@ -1566,7 +1608,7 @@ const creamMat = std({ color: 0xf3ead2, roughness: .85 });
   box(3.2, .18, 1.1, std({ color: 0x9a8a76, roughness: .95 }), 0, -.28, 3.65); // bac hien
   floor.castShadow = false;
   const rug = new THREE.Mesh(new THREE.CircleGeometry(2.15, 40), std({ color: 0x8e1f2c, roughness: .95 }));
-  rug.rotation.x = -Math.PI / 2; rug.position.set(-3.1, .015, .55); rug.scale.set(1.55, .95, 1); rug.receiveShadow = true; world.add(rug);
+  rug.rotation.x = -Math.PI / 2; rug.position.set(-3.55, .015, .55); rug.scale.set(1.55, .95, 1); rug.receiveShadow = true; world.add(rug);
   const rugRing = new THREE.Mesh(new THREE.TorusGeometry(2.08, .035, 6, 48), std({ color: 0xd4a437, roughness: .6 }));
   rugRing.rotation.x = Math.PI / 2; rugRing.position.copy(rug.position); rugRing.scale.set(1.55, .95, 1); world.add(rugRing);
   const yard = new THREE.Mesh(new THREE.CircleGeometry(19, 48), std({ color: 0xe9f1fb, roughness: .96 }));
@@ -1578,7 +1620,7 @@ const creamMat = std({ color: 0xf3ead2, roughness: .85 });
   }
 }
 { // tuong sau co 2 cua so lon (lo de thay troi 2D ngay/dem/thoi tiet)
-  const winW = 2.8, winH = 3.2, winY = 4.15, wins = [-5.1, 5.1];
+  const winW = 3.0, winH = 3.2, winY = 4.15, wins = [-6.1, 6.1];
   // dai tuong duoi + tren cua so
   box(HW, winY - winH / 2, .24, wallMat, 0, (winY - winH / 2) / 2, WALLZ);
   box(HW, HH - (winY + winH / 2), .24, wallMat, 0, (HH + winY + winH / 2) / 2, WALLZ);
@@ -1642,16 +1684,16 @@ const creamMat = std({ color: 0xf3ead2, roughness: .85 });
 }
 { // hang rao + thong tuyet hai ben san
   const fenceMat = std({ color: 0xf3ead2, roughness: .85 });
-  for (let i = 0; i < 19; i++) {
-    const x = -9 + i;
+  for (let i = 0; i < 23; i++) {
+    const x = -11 + i;
     if (Math.abs(x) < 1.2) continue;
     const post = box(.14, .85, .06, fenceMat, x, .2, 8.1);
     post.rotation.z = rr(-.03, .03);
   }
-  box(19, .09, .05, fenceMat, 0, .42, 8.12);
+  box(23, .09, .05, fenceMat, 0, .42, 8.12);
   const pineMat = std({ color: 0x1e5a38, roughness: .92 });
   const snowMat = std({ color: 0xeaf2fb, roughness: .95 });
-  [[-9.6, 2.8, 1.4], [-8.6, 5.2, 1.05], [9.5, 3, 1.5], [8.5, 5.8, 1], [-10.4, -.6, 1.7], [10.5, -.4, 1.75]].forEach(([x, z, s]) => {
+  [[-11.8, 2.8, 1.4], [-10.6, 6.2, 1.05], [11.7, 3, 1.5], [10.5, 6.8, 1], [-12.4, -1.6, 1.7], [12.5, -1.4, 1.75]].forEach(([x, z, s]) => {
     const g = new THREE.Group(); g.position.set(x, -.22, z); g.scale.setScalar(s); world.add(g);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.09, .14, .7, 8), std({ color: 0x4a3220, roughness: .95 }));
     trunk.position.y = .35; g.add(trunk);
@@ -1670,12 +1712,275 @@ const creamMat = std({ color: 0xf3ead2, roughness: .85 });
     box(.15, 1.02, .15, trimMat, 5.1 + dx, .51, -.8 + dz));
   box(3.5, .5, .1, std({ color: 0xf6ecd8, roughness: .9 }), 5.1, .82, .18); // khan ban
   const sofaMat = std({ color: 0x5d7a68, roughness: .95 });
-  box(2.9, .5, 1.05, sofaMat, -3.9, .38, 1.85);
-  box(2.9, .9, .28, sofaMat, -3.9, .8, 2.32);
-  [-1.55, 1.55].forEach(dx => box(.32, .7, 1.05, sofaMat, -3.9 + dx, .56, 1.85));
+  box(2.9, .46, 1.05, sofaMat, -.35, .34, 2.25);
+  box(2.9, .62, .28, sofaMat, -.35, .62, 2.72);
+  [-1.55, 1.55].forEach(dx => box(.32, .58, 1.05, sofaMat, -.35 + dx, .48, 2.25));
   [[-.6, 0xa82333], [.55, 0xd4a437]].forEach(([dx, col]) => {
-    const pil = box(.5, .5, .16, std({ color: col, roughness: .92 }), -3.9 + dx * 1.5, .82, 2.12);
+    const pil = box(.5, .5, .16, std({ color: col, roughness: .92 }), -.35 + dx * 1.5, .68, 2.52);
     pil.rotation.x = -.22;
+  });
+}
+
+
+
+/* ===== kien truc nha: mai doc 2 tang, ong khoi, mat sau hoan chinh ===== */
+window.__smoke = [];
+{
+  const roofMat = std({ map: roofTex, roughness: .88 });
+  const snowMat2 = std({ color: 0xeaf2fb, roughness: .96 });
+  const extMat = std({ color: 0xd9c6a4, roughness: .92 });
+  const stoneMat = std({ color: 0x8a7a68, roughness: .96 });
+  // mai doc truoc/sau + tuyet tren mai
+  [[1, .62], [-1, -.62]].forEach(([sg, rz]) => {
+    const roof = box(HW + 2.2, .18, 3.9, roofMat, 0, 9.05, sg * 1.42);
+    roof.rotation.x = sg * .58;
+    const snow = box(HW + 2.25, .1, 1.9, snowMat2, 0, 9.62, sg * .68);
+    snow.rotation.x = sg * .58;
+  });
+  box(HW + 2.3, .22, .5, trimMat, 0, 9.72, 0); // dinh mai
+  // dau hoi tuong hai ben (tam giac)
+  [-1, 1].forEach(sg => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-3.1, 0); shape.lineTo(3.1, 0); shape.lineTo(0, 2.55); shape.closePath();
+    const gable = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .24, bevelEnabled: false }), extMat);
+    gable.rotation.y = Math.PI / 2;
+    gable.position.set(sg * (HW / 2 + .12), 7.15, 0);
+    gable.castShadow = gable.receiveShadow = true; world.add(gable);
+    const win = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+    win.rotation.y = sg * Math.PI / 2; win.position.set(sg * (HW / 2 + .4), 8.15, 0); world.add(win);
+    // tuong ben
+    box(.26, 7.4, 6.2, extMat, sg * (HW / 2 + .1), 3.7, -.1);
+    box(.34, .8, 6.3, stoneMat, sg * (HW / 2 + .1), .1, -.1);
+    // cua so ben sang den
+    [-1.7, 1.1].forEach(z => {
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.5), new THREE.MeshBasicMaterial({ color: 0xffc37a }));
+      glow.rotation.y = sg * Math.PI / 2; glow.position.set(sg * (HW / 2 + .26), 4.1, z); world.add(glow);
+      box(.08, 1.66, .12, trimMat, sg * (HW / 2 + .28), 4.1, z - .62);
+      box(.08, 1.66, .12, trimMat, sg * (HW / 2 + .28), 4.1, z + .62);
+    });
+  });
+  // mat sau: tuong ngoai, cua sau, cua so sang, den, tham
+  box(HW + .4, 7.4, .3, extMat, 0, 3.7, -3.42);
+  box(HW + .5, .85, .36, stoneMat, 0, .08, -3.42);
+  [-6.1, -2.2, 2.2, 6.1].forEach(x => {
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), new THREE.MeshBasicMaterial({ color: 0xffc37a }));
+    glow.rotation.y = Math.PI; glow.position.set(x, 4.15, -3.6); world.add(glow);
+    box(1.9, .14, .1, trimMat, x, 5.28, -3.62); box(1.9, .14, .1, trimMat, x, 3.02, -3.62);
+    box(.12, 2.3, .1, trimMat, x - .92, 4.15, -3.62); box(.12, 2.3, .1, trimMat, x + .92, 4.15, -3.62);
+    box(.07, 2.1, .06, trimMat, x, 4.15, -3.63); box(1.7, .07, .06, trimMat, x, 4.15, -3.63);
+    const sill = box(2.0, .12, .34, snowMat2, x, 2.94, -3.66);
+  });
+  box(1.5, 3.1, .14, std({ color: 0x6e1f2b, roughness: .75 }), 0, 1.55, -3.62); // cua sau
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), std({ color: 0xd4a437, metalness: .7, roughness: .3 }));
+  knob.position.set(.55, 1.55, -3.74); world.add(knob);
+  box(1.9, .14, .8, stoneMat, 0, -.05, -4.0);
+  const backLamp = new THREE.Mesh(new THREE.SphereGeometry(.15, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+  backLamp.position.set(1.25, 3.35, -3.78); world.add(backLamp);
+  // ong khoi + khoi
+  box(1.0, 3.0, 1.0, std({ color: 0x9a4a3a, roughness: .92 }), 3.4, 9.15, -.7);
+  box(1.25, .28, 1.25, stoneMat, 3.4, 10.72, -.7);
+  box(1.15, .16, 1.15, snowMat2, 3.4, 10.92, -.7);
+  const smokeTex = canvasTex(96, 96, (c) => {
+    const g = c.createRadialGradient(48, 48, 4, 48, 48, 44);
+    g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 96, 96);
+  });
+  for (let i = 0; i < 9; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: .3, depthWrite: false }));
+    sp.userData.ph = i / 9; world.add(sp); window.__smoke.push(sp);
+  }
+  // doi tuyet phia sau/sau ben cho san co chieu sau
+  [[-10, -10.5, 5.5], [0, -12.5, 7], [10.5, -10.5, 5.5], [-14, 3, 4.5], [14, 3, 4.5]].forEach(([x, z, r]) => {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 14), snowMat2);
+    hill.scale.y = .24; hill.position.set(x, -.55, z); hill.receiveShadow = true; world.add(hill);
+  });
+}
+/* ===== trang tri nha phong phu (tu dung nhe, instancing cho vat lap) ===== */
+const TREE_POS = new THREE.Vector3(-4.35, 0, -.55);
+let trainGroup = null, trainCars = [], trainOn = true;
+{
+  const darkWood = std({ color: 0x4f3520, roughness: .82 });
+  const brass = std({ color: 0xc9a24d, roughness: .35, metalness: .65 });
+  // phao chi tuong + tranh + guong
+  box(HW, .16, .1, trimMat, 0, .32, WALLZ + .17);
+  box(HW, .14, .1, trimMat, 0, 6.72, WALLZ + .17);
+  const artTex = (sky, hill) => canvasTex(256, 192, (c, w, h) => {
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(w * .76, h * .28, 20, 0, 7); c.fill();
+    c.fillStyle = hill; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w * .35, h * .42, w * .62, h * .72);
+    c.quadraticCurveTo(w * .82, h * .5, w, h * .78); c.lineTo(w, h); c.fill();
+    c.fillStyle = '#173d2a';
+    for (let i = 0; i < 9; i++) { const x = 18 + i * 27, y = h * .78 - (i % 3) * 9;
+      c.beginPath(); c.moveTo(x, y - 44); c.lineTo(x - 13, y); c.lineTo(x + 13, y); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(0, h - 16, w, 16);
+  });
+  [[-2.55, 5.55, artTex('#20365f', '#dcebf7')], [2.55, 5.55, artTex('#5d2b3a', '#f2dfc8')], [0, 6.05, artTex('#274b3a', '#e8f3e2')]].forEach(([x, y, tx]) => {
+    box(1.35, 1.02, .07, brass, x, y, WALLZ + .2);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.18, .86), std({ map: tx, roughness: .65 }));
+    pic.position.set(x, y, WALLZ + .245); world.add(pic);
+  });
+  // ke sach + sach mau (instanced)
+  const shelfX = 2.75;
+  box(1.7, 3.1, .42, darkWood, shelfX, 1.55, -2.62);
+  const bookGeo = new THREE.BoxGeometry(.11, .52, .3);
+  const books = new THREE.InstancedMesh(bookGeo, std({ roughness: .8 }), 72);
+  { const m4 = new THREE.Matrix4(), cols = [0xa82333,0x1f5f56,0x27406e,0xd4a437,0x7a2d4e,0xe8dcc2,0x2c6e49];
+    let bi = 0;
+    for (let row = 0; row < 4; row++) {
+      box(1.52, .07, .38, trimMat, shelfX, .42 + row * .78, -2.58);
+      for (let i = 0; i < 18 && bi < 72; i++) {
+        const hgt = .82 + ((bi * 37) % 10) / 55;
+        m4.makeScale(1, hgt, 1); m4.setPosition(shelfX - .68 + i * .08, .72 + row * .78, -2.58);
+        books.setMatrixAt(bi, m4); books.setColorAt(bi, new THREE.Color(cols[bi % cols.length])); bi++;
+      }
+    } }
+  world.add(books);
+  // den treo tran + chao den
+  [[-3.4, .6], [0, .6], [4.6, .4]].forEach(([x, z]) => {
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1.15, 6), darkWood);
+    cord.position.set(x, 6.85, z); world.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(.42, .42, 18, 1, true),
+      std({ color: 0x8e1f2c, roughness: .55, side: THREE.DoubleSide }));
+    shade.position.set(x, 6.18, z); world.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));
+    bulb.position.set(x, 6.02, z); world.add(bulb);
+  });
+  // ban ca phe + nen + coc + sach
+  box(1.9, .1, .95, darkWood, -.35, .52, .95);
+  [[-.8,-.36],[.8,-.36],[-.8,.36],[.8,.36]].forEach(([dx,dz]) => box(.1,.52,.1,darkWood,-.35+dx,.26,.95+dz));
+  [[-.85,.78,0xa82333],[.15,1.1,0x1f5f56]].forEach(([x,z,col]) => {
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(.09,.075,.14,14), std({color:col,roughness:.45}));
+    mug.position.set(x,.64,z); world.add(mug);
+  });
+  [[-.55,1.18],[-.15,.72]].forEach(([x,z]) => {
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.22,10), std({color:0xf6ecd8,roughness:.7}));
+    candle.position.set(x,.68,z); world.add(candle);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(.035,8,8), new THREE.MeshBasicMaterial({color:0xffc37a}));
+    flame.scale.y = 1.8; flame.position.set(x,.84,z); world.add(flame);
+  });
+  // ghe armchair + tham tron nho + chau cay
+  const chairMat = std({ color: 0x8a4a3a, roughness: .92 });
+  box(1.05,.48,1.0,chairMat,.95,.36,1.75); box(1.05,.95,.26,chairMat,.95,.82,2.18);
+  [-.58,.58].forEach(dx => box(.26,.68,1.0,chairMat,.95+dx,.55,1.75));
+  const rug2 = new THREE.Mesh(new THREE.CircleGeometry(1.25,36), std({color:0x274b5e,roughness:.96}));
+  rug2.rotation.x = -Math.PI/2; rug2.position.set(5.0,.018,1.35); rug2.scale.set(1.35,.9,1); rug2.receiveShadow = true; world.add(rug2);
+  [[-6.85,2.35],[6.9,2.3]].forEach(([x,z]) => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(.3,.22,.48,14), std({color:0x9a4a32,roughness:.85}));
+    pot.position.set(x,.24,z); pot.castShadow = true; world.add(pot);
+    for (let i=0;i<7;i++){ const leaf = new THREE.Mesh(new THREE.ConeGeometry(.09,.75,6), std({color:0x2c6e49,roughness:.9}));
+      const a=i/7*Math.PI*2; leaf.position.set(x+Math.cos(a)*.13,.78,z+Math.sin(a)*.13);
+      leaf.rotation.set(Math.sin(a)*.45,0,Math.cos(a)*.45); world.add(leaf); }
+  });
+  // bep: tu ke + lo hu + den day tren tuong
+  box(3.4,.95,.72,std({color:0x33526e,roughness:.75}),5.1,.48,-2.5);
+  box(3.55,.1,.82,std({map:woodTex,roughness:.65}),5.1,1.0,-2.5);
+  [-1.1,0,1.1].forEach(dx => box(.95,.68,.05,std({color:0x274b5e,roughness:.8}),5.1+dx,.48,-2.12));
+  for (let i=0;i<8;i++){ const jar = new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.26+((i*29)%3)*.07,10),
+      std({color:[0xd4a437,0xa82333,0xe8dcc2,0x1f5f56][i%4],roughness:.4}));
+    jar.position.set(3.85+i*.36,1.22,-2.62); world.add(jar); }
+  // day la + den vong quanh cua so / xa nha (instanced la + bong)
+  const leafGeo = new THREE.SphereGeometry(.075,7,6);
+  const garland = new THREE.InstancedMesh(leafGeo, std({color:0x1e5a38,roughness:.92}), 150);
+  const gBulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.04,8,6), new THREE.MeshBasicMaterial({color:0xffffff}), 75);
+  { const m4=new THREE.Matrix4(); let gi=0, bi=0;
+    const swag=(x0,x1,y,z,sag,n)=>{ for(let i=0;i<n;i++){ const t=i/(n-1), x=x0+(x1-x0)*t;
+      const yy=y-Math.sin(t*Math.PI)*sag;
+      if(gi<150){ m4.makeScale(1.5,.75,1); m4.setPosition(x,yy,z); garland.setMatrixAt(gi++,m4); }
+      if(i%2===0&&bi<75){ m4.makeScale(1,1,1); m4.setPosition(x,yy-.09,z+.06); gBulbs.setMatrixAt(bi,m4);
+        gBulbs.setColorAt(bi,new THREE.Color([0xffb84d,0xff6b57,0xffe0a3,0x9fe8dd][bi%4])); bi++; } } };
+    swag(-8.2,-4.1,6.55,-2.68,.42,34); swag(-4.1,0,6.55,-2.68,.42,34);
+    swag(0,4.1,6.55,-2.68,.42,34); swag(4.1,8.2,6.55,-2.68,.42,34);
+    garland.count=gi; gBulbs.count=bi; }
+  world.add(garland,gBulbs);
+  // den san doc loi di + dong tuyet
+  [-1.35,1.35].forEach(x=>{ for(let i=0;i<3;i++){ const z=4.3+i*1.55;
+    box(.09,.72,.09,darkWood,x,.12,z);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),new THREE.MeshBasicMaterial({color:0xffd98a}));
+    lamp.position.set(x,.58,z); world.add(lamp);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(.22,.18,10),std({color:0xeaf2fb,roughness:.95}));
+    cap.position.set(x,.76,z); world.add(cap); } });
+  [[-7.6,4.2,1.1],[7.8,4.6,1.25],[-3.2,7.6,.8],[3.6,7.8,.9]].forEach(([x,z,r])=>{
+    const pile=new THREE.Mesh(new THREE.SphereGeometry(r,18,12),std({color:0xeef4fc,roughness:.97}));
+    pile.scale.y=.32; pile.position.set(x,-.18,z); pile.receiveShadow=true; world.add(pile); });
+  box(1.7,.06,.85,std({color:0x6e1f2b,roughness:.95}),0,.03,3.15); // tham chui chan
+}
+
+/* ===== trang tri cay kieu cu + xe lua ===== */
+const treeDecor = new THREE.Group(); treeDecor.position.copy(TREE_POS); world.add(treeDecor);
+let treeBulbs = null;
+{
+  // day den xoan oc + ruy bang xoan oc
+  const pts=[], pts2=[];
+  for (let i=0;i<=220;i++){ const t=i/220, a=t*Math.PI*2*5.2, r=1.52*(1-t*.78)+.08, y=.45+t*4.15;
+    pts.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+    const a2=a+.55; pts2.push(new THREE.Vector3(Math.cos(a2)*(r+.03),y-.13,Math.sin(a2)*(r+.03))); }
+  const wire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),220,.012,5),
+    std({color:0x1d3a28,roughness:.8})); treeDecor.add(wire);
+  const ribbon=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2),220,.045,6),
+    std({color:0xa82333,roughness:.45,metalness:.15})); ribbon.scale.y=.55; ribbon.position.y=.22; treeDecor.add(ribbon);
+  treeBulbs=new THREE.InstancedMesh(new THREE.SphereGeometry(.038,9,7),new THREE.MeshBasicMaterial({color:0xffffff}),150);
+  const baubles=new THREE.InstancedMesh(new THREE.SphereGeometry(.068,12,10),
+    std({roughness:.22,metalness:.55}),84);
+  const m4=new THREE.Matrix4();
+  for(let i=0;i<150;i++){ const t=i/149,a=t*Math.PI*2*5.2,r=1.52*(1-t*.78)+.1,y=.45+t*4.15;
+    m4.makeTranslation(Math.cos(a)*r,y,Math.sin(a)*r); treeBulbs.setMatrixAt(i,m4);
+    treeBulbs.setColorAt(i,new THREE.Color([0xffd76a,0xff8a5c,0xfff2c9,0x9fe8dd,0xff8fc8][i%5])); }
+  for(let i=0;i<84;i++){ const t=.04+((i*47)%92)/100,a=i*2.399,r=1.5*(1-t*.78)+.06,y=.55+t*4.0;
+    const sc=.75+((i*31)%10)/22; m4.makeScale(sc,sc,sc); m4.setPosition(Math.cos(a)*r,y,Math.sin(a)*r);
+    baubles.setMatrixAt(i,m4); baubles.setColorAt(i,new THREE.Color([0xc9252f,0xd4a437,0x27406e,0xe8e2d2,0x1f7a5c][i%5])); }
+  treeDecor.add(treeBulbs,baubles);
+  // chau khac ten Changgg / nguoi nhan
+  const nameTex=canvasTex(512,256,(c,w,h)=>{ c.fillStyle='#a82333'; c.fillRect(0,0,w,h);
+    c.strokeStyle='#f6d27a'; c.lineWidth=5; c.strokeRect(14,14,w-28,h-28);
+    c.fillStyle='#ffe9a8'; c.font='700 74px Georgia'; c.textAlign='center';
+    c.fillText((B.CONFIG && B.CONFIG.to) || 'Changgg',w/2,h/2+26); });
+  const nameBall=new THREE.Mesh(new THREE.SphereGeometry(.24,24,18),std({map:nameTex,roughness:.3,metalness:.25}));
+  nameBall.position.set(.62,2.15,1.28); nameBall.rotation.y=.25; treeDecor.add(nameBall);
+  const capTop=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,.09,10),std({color:0xd4a437,metalness:.7,roughness:.3}));
+  capTop.position.set(.62,2.42,1.28); treeDecor.add(capTop);
+  // vay cay do + duong ray + xe lua
+  const skirt=new THREE.Mesh(new THREE.CircleGeometry(1.95,40),std({color:0x8e1f2c,roughness:.95}));
+  skirt.rotation.x=-Math.PI/2; skirt.position.y=.02; skirt.receiveShadow=true; treeDecor.add(skirt);
+  const railMat=std({color:0x8a8f98,roughness:.35,metalness:.8});
+  [1.58,1.78].forEach(r=>{ const rail=new THREE.Mesh(new THREE.TorusGeometry(r,.022,6,72),railMat);
+    rail.rotation.x=Math.PI/2; rail.position.y=.07; treeDecor.add(rail); });
+  const ties=new THREE.InstancedMesh(new THREE.BoxGeometry(.3,.035,.09),std({color:0x4f3520,roughness:.9}),40);
+  for(let i=0;i<40;i++){ const a=i/40*Math.PI*2;
+    m4.makeRotationY(-a); m4.setPosition(Math.cos(a)*1.68,.045,Math.sin(a)*1.68); ties.setMatrixAt(i,m4); }
+  treeDecor.add(ties);
+  trainGroup=new THREE.Group(); treeDecor.add(trainGroup);
+  const mkCar=(col,cabin)=>{
+    const car=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.BoxGeometry(.62,.3,.34),std({color:col,roughness:.5}));
+    body.position.y=.27; body.castShadow=true; car.add(body);
+    if(cabin){ const cab=new THREE.Mesh(new THREE.BoxGeometry(.3,.34,.34),std({color:0x27406e,roughness:.55}));
+      cab.position.set(-.13,.58,0); car.add(cab);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(.4,.07,.44),std({color:0x8e1f2c,roughness:.6}));
+      roof.position.set(-.13,.79,0); car.add(roof);
+      const stack=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.24,10),std({color:0x2b2b30,roughness:.5}));
+      stack.position.set(.2,.54,0); car.add(stack);
+      const lamp=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),new THREE.MeshBasicMaterial({color:0xffe9a8}));
+      lamp.position.set(.34,.34,0); car.add(lamp);
+    } else {
+      const load=new THREE.Mesh(new THREE.BoxGeometry(.34,.26,.26),std({color:0xd4a437,roughness:.55}));
+      load.position.y=.55; load.rotation.y=.4; car.add(load);
+    }
+    [[-.2,-.18],[.2,-.18],[-.2,.18],[.2,.18]].forEach(([dx,dz])=>{
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.045,14),std({color:0x2b2b30,roughness:.45}));
+      wheel.rotation.x=Math.PI/2; wheel.position.set(dx,.1,dz); car.add(wheel); });
+    trainGroup.add(car); trainCars.push(car); return car;
+  };
+  mkCar(0xa82333,true); mkCar(0x1f5f56,false); mkCar(0x27406e,false);
+}
+function updateTrain(clock){
+  if(!trainGroup) return;
+  trainGroup.visible=trainOn;
+  if(!trainOn) return;
+  const base=REDUCED?0:clock*.42;
+  trainCars.forEach((car,i)=>{
+    const a=base-i*.43, r=1.68;
+    car.position.set(Math.cos(a)*r,.06,Math.sin(a)*r);
+    car.rotation.y=a+Math.PI/2; // mui xe (+x) theo huong tiep tuyen
   });
 }
 
@@ -1684,13 +1989,15 @@ const mixers = [];
 const models = {};
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
+window.__modelsReady = false; window.__modelProgress = 0;
+let modelsLoaded = 0;
 function loadModel(name) {
   return new Promise((resolve, reject) => {
     const b64 = (window.__MODELS || {})[name];
     if (!b64) return reject(new Error('missing ' + name));
     const bin = atob(b64), buf = new ArrayBuffer(bin.length), u8 = new Uint8Array(buf);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    loader.parse(buf, '', gltf => resolve(gltf), reject);
+    loader.parse(buf, '', gltf => { modelsLoaded++; window.__modelProgress = modelsLoaded / 13; resolve(gltf); }, reject);
   });
 }
 function place(gltf, x, y, z, scale = 1, rotY = 0) {
@@ -1713,13 +2020,15 @@ let heroGiftAction = null, globeAction = null, snowmanObj = null, reindeerObj = 
 const itemRefs = {};
 const focusZones = [];
 async function buildModels() {
+  const slow = +QPARAM.get('slowload') || 0;
+  if (slow > 0) await new Promise(r => setTimeout(r, slow));
   const [tree, gifts, snowman, fireplace, wreath, stocking, globe, ginger, sleigh, reindeer, candy, ornaments, cottage] =
     await Promise.all(['christmas-tree', 'gift-boxes', 'snowman', 'fireplace', 'wreath', 'stocking',
       'snow-globe', 'gingerbread-house', 'sleigh', 'reindeer', 'candy-canes', 'ornaments', 'stone-cottage'].map(loadModel));
   Object.assign(models, { tree, gifts, snowman, fireplace, wreath, stocking, globe, ginger, sleigh, reindeer, candy, ornaments, cottage });
   { // vo nha da Stone Cottage (Vinish) cat mat truoc bang clipping plane
     const shell = cottage.scene;
-    shell.scale.set(1.72, 1.22, 1.05); shell.position.set(0, -.45, -.6);
+    shell.scale.set(2.02, 1.22, 1.05); shell.position.set(0, -.45, -.6);
     const cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), -.15);
     shell.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true;
       (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => {
@@ -1727,7 +2036,7 @@ async function buildModels() {
     world.add(shell); window.__cottage = shell;
   }
   // phong khach
-  treeObj = place(tree, -5.35, 0, -1.0, 2.05); treeObj.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  treeObj = place(tree, TREE_POS.x, 0, TREE_POS.z, 2.05); treeObj.traverse(m => { if (m.isMesh) m.castShadow = true; });
   playAnim(tree, 'Twinkle');
   itemRefs.fireplace = place(fireplace, -.7, 0, -2.3, 2.3);
   playAnim(fireplace, 'Burn');
@@ -1762,6 +2071,8 @@ async function buildModels() {
     { name: 'kitchen', c: new THREE.Vector3(5.1, 1.9, -.8), zoom: 1.9, r: 2.6 },
     { name: 'yard', c: new THREE.Vector3(4.2, 1.3, 4.8), zoom: 1.6, r: 3 });
   renderer.shadowMap.needsUpdate = true;
+  window.__modelProgress = 1; window.__modelsReady = true;
+  if (window.__onModelsReady) window.__onModelsReady();
   const el = document.getElementById('loading');
   if (el) { el.classList.add('done'); setTimeout(() => el.remove(), 900); }
 }
@@ -1816,13 +2127,16 @@ function makeGift(g, w, h, d, wrap, ribbonCol) {
     wrapTex('dots', '#33526e', 'rgba(210,235,255,.85)'), wrapTex('stripes', '#5d3a6e', 'rgba(246,210,122,.7)')];
   const ribCols = [0xf6d27a, 0xf3ead2, 0xd4a437, 0xa82333, 0xf6d27a, 0xe8e2d2, 0xf6d27a, 0x8e1f2c, 0xd9dee6, 0xf6d27a];
   const spots = [
-    [-6.7, .45, .58, .48], [-3.8, .85, .5, .42], [-6.15, 1.45, .44, .38], [-4.35, 1.65, .54, .46],
-    [1.15, .35, .48, .4], [2.05, 1.15, .42, .36], [3.05, -.25, .46, .4], [6.75, .85, .5, .42],
-    [-7.15, 3.9, .52, .44], [4.65, 5.6, .48, .4]];
+    [-6.55, 1.15, .58, .48, 0], [-2.15, 1.25, .5, .42, 0], [-6.35, -1.95, .44, .38, 0],
+    [-2.35, -2.0, .54, .46, 0], [-3.35, 1.75, .48, .4, 0],
+    [-3.55, .55, .4, .34, 1.55], [-5.15, .35, .42, .36, 2.15], [-3.85, -1.55, .4, .34, 2.75],
+    [-4.95, -1.45, .38, .32, 3.35], [-4.35, .62, .36, .3, 3.8]];
   B.allGifts.forEach((g, i) => {
-    const [x, z, w, h] = spots[i];
+    const [x, z, w, h, y0] = spots[i];
     const obj = makeGift(g, w, h, w * .92, wraps[i], ribCols[i]);
-    obj.position.set(x, z > 2.6 ? -.22 : 0, z); obj.rotation.y = rr(-.5, .5);
+    obj.position.set(x, y0 || 0, z); obj.rotation.y = rr(-.5, .5);
+    if (y0) { const str = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .5, 5),
+      std({ color: 0xd4a437, roughness: .5 })); str.position.y = h + .32; obj.add(str); }
     g.baseY3d = obj.position.y; world.add(obj);
   });
 }
@@ -1839,7 +2153,7 @@ if (postOn) {
 
 /* ===== focus tung vat: orbit 360 quanh vat ===== */
 const FOCUS_DEFS = {
-  tree:      { label: 'Cây thông',    c: [-5.35, 2.5, -1.0], dist: 7.4, ring: 1.8 },
+  tree:      { label: 'Cây thông',    c: [-4.35, 2.45, -.55], dist: 8.6, ring: 2.0 },
   fireplace: { label: 'Lò sưởi',      c: [-.7, 1.9, -2.1],   dist: 5.8, ring: 1.6 },
   snowman:   { label: 'Người tuyết',  c: [6.05, 1.35, 5.0],  dist: 5.0, ring: 1.0 },
   globe:     { label: 'Cầu tuyết',    c: [6.35, 1.9, -.55],  dist: 3.6, ring: .6 },
@@ -1875,8 +2189,10 @@ function buildFocusItems() {
     document.body.appendChild(lab); focusLabels[name] = lab;
   });
 }
+function hideGiftCard() { const c = document.getElementById('card'); if (c) c.classList.remove('show'); }
 function setFocusedUI() {
   document.body.classList.toggle('focused', !!focusedName || !!focusedGift);
+  document.body.classList.toggle('tree-view', focusedName === 'tree');
   document.querySelectorAll('#focuschips button').forEach(b =>
     b.classList.toggle('on', b.dataset.focus === focusedName));
   const back = document.getElementById('backhome');
@@ -1896,8 +2212,8 @@ function baseDist() {
   const a = innerWidth / innerHeight;
   const vfov = (innerWidth < innerHeight ? 50 : 42) * Math.PI / 180;
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * a);
-  const need = Math.max(9.7 / Math.tan(hfov / 2), 6.3 / Math.tan(vfov / 2));
-  return Math.max(16.2, Math.min(28, need));
+  const need = Math.max(11.4 / Math.tan(hfov / 2), 6.6 / Math.tan(vfov / 2));
+  return innerWidth < innerHeight ? 23.5 : Math.max(18.6, Math.min(31, need));
 }
 function updateCamera(clock) {
   const nowMs = performance.now();
@@ -1912,7 +2228,7 @@ function updateCamera(clock) {
   lastCamDist = dist;
   if (focusedName === 'reindeer' && reindeerObj)
     camTargetGoal.set(reindeerObj.position.x, 1.15, reindeerObj.position.z);
-  const yaw = (focusedName || focusedGift ? yawUser : Math.max(-.42, Math.min(.42, yawUser)))
+  const yaw = yawUser
     + (REDUCED ? 0 : mouseNX * .03);
   const pitch = Math.max(-.06, Math.min(.34, .13 + pitchUser)) - (REDUCED ? 0 : mouseNY * .02);
   camera.position.set(
@@ -1922,6 +2238,7 @@ function updateCamera(clock) {
   camera.lookAt(camTarget);
 }
 function focusItem(name) {
+  hideGiftCard();
   if (!FOCUS_DEFS[name]) {   // home / phong cu -> toan canh
     const z = focusZones.find(f => f.name === name);
     focusedName = null; focusedGift = null;
@@ -1936,6 +2253,7 @@ function focusItem(name) {
 }
 function focusRoom(name) { return focusItem(name); }
 function focusGift(g) {
+  hideGiftCard();
   focusedGift = g; focusedName = null;
   const v = new THREE.Vector3(); g.obj3d.getWorldPosition(v);
   camTargetGoal.set(v.x, v.y + g.h3d * .7, v.z); zoomTarget = 1; yawUser = 0; pitchUser = .05;
@@ -1944,7 +2262,7 @@ function focusGift(g) {
 
 
 /* ===== mo dau: sao sang cham dinh cay, thap sang ca nha ===== */
-const TREE_TOP = new THREE.Vector3(-5.35, 5.2, -1.0);
+const TREE_TOP = new THREE.Vector3(TREE_POS.x, 5.2, TREE_POS.z);
 const starGroup = new THREE.Group();
 {
   const core = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12),
@@ -2045,8 +2363,17 @@ function updateScene(dt, clock) {
   fireLight.intensity = (15 + Math.sin(clock * 9.3) * 2.4 + Math.sin(clock * 23.7) * 1.5) * nightK * intro.house;
   warmRoom.intensity = 20 * nightK * intro.house;
   treeLight.intensity = (lightMode === 'still' ? 5 : 7 + Math.sin(clock * 2.4) * 1.6) * nightK * intro.tree;
+  updateTrain(clock);
+  if (treeBulbs) treeBulbs.material.color.setScalar(REDUCED || lightMode === 'still' ? .92 :
+    .82 + .28 * Math.abs(Math.sin(clock * 2.6)));
+  (window.__smoke || []).forEach(sp => {
+    const k = REDUCED ? sp.userData.ph : (clock * .07 + sp.userData.ph) % 1;
+    sp.position.set(3.4 + k * 1.6, 11.05 + k * 2.3, -.7 - k * .5);
+    sp.scale.setScalar(.55 + k * 1.5);
+    sp.material.opacity = .34 * (1 - k) * intro.house;
+  });
   if (window.__roofBulbs) window.__roofBulbs.visible = dl < .75 && intro.yard > .25;
-  (window.__winGlass || []).forEach(mt => mt.color.setHex(0x16294f)
+  (window.__winGlass || []).forEach(mt => mt.color.setHex(0xffb45e)
     .lerp(new THREE.Color(dn.dusk > .4 ? 0xf2a65e : 0xbfe0f5), Math.max(dl, dn.dusk * .8)));
   const hintsOn = document.body.classList.contains('hints-on') ||
     !document.body.classList.contains('ui-hidden');
@@ -2210,13 +2537,14 @@ window.__gl = {
     }
     hoverName = null; return null;
   },
-  orbitBy: dyaw => { yawUser = (focusedName || focusedGift) ? yawUser + dyaw : Math.max(-.42, Math.min(.42, yawUser + dyaw)); },
+  orbitBy: dyaw => { yawUser += dyaw; },
   dropDecor: () => false, placeDecor: () => false, clearDecor: () => true,
   get lastDecor() { return null; }, get decorCount() { return 0; },
   setTopper: n => n, setTreeShape: n => n, setScene: n => n,
   get topper() { return 'star'; }, get treeShape() { return 'wide'; }, get sceneName() { return 'room'; },
   shakeGlobe: () => { if (globeAction) { globeAction.reset(); globeAction.play(); } return true; },
-  setTrain: () => false, get trainOn() { return false; },
+  setTrain: v => { trainOn = !!v; return trainOn; }, get trainOn() { return trainOn; },
+  get modelsReady() { return !!window.__modelsReady; }, get treeView() { return focusedName === 'tree'; },
   get candleStates() { return [true, true]; }, toggleCandle: () => true,
   pickExtra: e => {
     const ray = rayFrom(e);
@@ -2245,8 +2573,7 @@ window.__gl = {
     return true;
   },
   drag: (dx, dy) => {
-    yawUser = (focusedName || focusedGift) ? yawUser - dx * .005
-      : Math.max(-.42, Math.min(.42, yawUser - dx * .0032));
+    yawUser -= dx * .005;
     pitchUser = Math.max(-.18, Math.min(.22, pitchUser + dy * .0022));
   },
   releaseDrag: () => {},
