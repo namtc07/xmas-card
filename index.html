@@ -141,6 +141,17 @@
   .fxc{background:rgba(10,18,44,.72);border:1px solid rgba(246,210,122,.5);color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer;transition:background .2s,transform .2s}
   .fxc b{color:#f6d27a;margin-right:7px;font-weight:400}.fxc:hover{background:rgba(70,56,20,.85);transform:translateY(-2px)}.fxc.on{border-color:#fff;box-shadow:0 0 18px rgba(246,210,122,.45)}
   
+  body.day #title{filter:drop-shadow(0 2px 9px rgba(100,55,0,.5))}
+  #snowbubble{position:fixed;z-index:11;left:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:min(78vw,320px);background:linear-gradient(#fffdf4,#f6e9ce);color:#3d2616;border:1px solid rgba(165,34,44,.35);border-radius:16px;padding:13px 34px 11px 15px;font-size:15px;line-height:1.45;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .45s,transform .45s;cursor:pointer}
+  #snowbubble.show{opacity:1;transform:none;pointer-events:auto}
+  #snowbubble::after{content:'';position:absolute;left:34px;bottom:-8px;width:15px;height:15px;background:#f6e9ce;transform:rotate(45deg);border-right:1px solid rgba(165,34,44,.35);border-bottom:1px solid rgba(165,34,44,.35)}
+  #snowbubble small{display:block;margin-top:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a5222c}
+  #snowclose{position:absolute;top:5px;right:7px;border:0;background:none;color:#a5222c;font-size:16px;cursor:pointer;padding:3px}
+  #zoomctl{position:fixed;z-index:10;right:14px;bottom:calc(152px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:6px;opacity:.42;transition:opacity .35s}
+  body.cine.free #zoomctl{display:flex}
+  #zoomctl:hover{opacity:1}
+  #zoomctl button{width:38px;height:38px;border-radius:50%;background:rgba(10,18,44,.55);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:19px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){#snowbubble{transition:none}}
   /* ---------- mobile: nothing overlaps ---------- */
   @media (max-aspect-ratio:1/1){
     body.cine .bar{height:7dvh}
@@ -205,6 +216,8 @@
 <div id="fx"><div id="fxt">Chọn cách cây thông xuất hiện</div><div id="fxl"></div></div>
 <button id="skipbtn" title="Bỏ qua đoạn điện ảnh">Bỏ qua &#9197;</button>
 <button id="morebtn" title="Thêm tính năng">&#10022; Thêm</button>
+<div id="snowbubble" role="button" aria-label="Người tuyết dẫn chuyện, bấm để nghe tiếp"><button id="snowclose" aria-label="Đóng lời người tuyết">&times;</button><span id="snowtext"></span><small>Bấm để nghe tiếp</small></div>
+<div id="zoomctl"><button id="zoomin" title="Phóng to cận cảnh">+</button><button id="zoomout" title="Thu nhỏ toàn cảnh">&minus;</button></div>
 <div id="morepanel">
   <div class="panelh">Cây &amp; đèn</div>
   <button id="themebtn">&#127912; Màu: Đỏ–vàng kim</button>
@@ -220,6 +233,8 @@
   <button id="clearlayoutbtn">&#129529; Xoá bố cục trang trí</button>
   <button id="sharelayoutbtn">&#128279; Chia sẻ bố cục qua link</button>
   <div class="panelh">Cảnh</div>
+  <button id="daynightbtn">&#127774; Ngày/đêm: Tự động</button>
+  <button id="weatherbtn">&#127782; Thời tiết thật: bật</button>
   <button id="scenebtn">&#127968; Cảnh: Phòng lò sưởi</button>
   <button id="globebtn">&#10052; Cầu tuyết: lắc</button>
   <button id="trainbtn">&#128642; Tàu hỏa: bật</button>
@@ -291,6 +306,52 @@ if (Q.get('to')) { CONFIG.to = Q.get('to').slice(0, 40); document.title = 'Thư 
 if (Q.get('from')) CONFIG.letter += '\n— ' + Q.get('from').slice(0, 40);
 if (Q.get('msg')) CONFIG.letter = Q.get('msg').slice(0, 240);
 if (Q.get('title')) CONFIG.title = Q.get('title').slice(0, 40);
+/* Ngay/dem theo gio dia phuong + thoi tiet that (chi khi bam bat) */
+const DN = { mode: ['auto','day','night'].includes(Q.get('daynight')) ? Q.get('daynight') : 'auto',
+  weather: 'clear', weatherCode: null, hourOverride: Q.get('hour') !== null ? parseFloat(Q.get('hour')) : null,
+  daylight: 0, phase: 'night', dusk: 0 };
+function dnCompute() {
+  const now = new Date();
+  const hour = DN.hourOverride !== null && isFinite(DN.hourOverride) ? DN.hourOverride
+    : now.getHours() + now.getMinutes() / 60;
+  DN.hour = hour;
+  // daylight 0..1: binh minh ~5:30-7:30, hoang hon ~17-19
+  const sun = Math.sin((hour - 6) / 12 * Math.PI);            // -1..1, cao nhat 12h
+  let dl = Math.max(0, Math.min(1, (sun + .18) / .75));
+  if (DN.mode === 'day') dl = 1; else if (DN.mode === 'night') dl = 0;
+  DN.daylight = dl;
+  DN.dusk = DN.mode === 'auto' ? Math.max(0, Math.min(1, 1 - Math.abs(sun) / .35)) : 0;   // gan binh minh/hoang hon
+  DN.phase = DN.mode !== 'auto' ? DN.mode
+    : hour < 5 ? 'night' : hour < 7.5 ? 'dawn' : hour < 11 ? 'morning' : hour < 14 ? 'noon'
+    : hour < 17 ? 'afternoon' : hour < 19 ? 'dusk' : hour < 22 ? 'evening' : 'night';
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const skyTop = mix(mix([4,9,22],[38,54,96],DN.dusk), [86,150,214], dl);
+  const skyBot = mix(mix([27,53,102],[214,120,72],DN.dusk), [196,226,244], dl);
+  DN.skyTop = skyTop; DN.skyBot = skyBot;
+  document.body.classList.toggle('day', dl > .55);
+  document.body.style.background = `linear-gradient(180deg,rgb(${skyTop}),rgb(${skyBot}))`;
+  return DN;
+}
+dnCompute(); setInterval(dnCompute, 60000);
+window.__dayNight = DN;
+window.__setDayNight = m => { if (['auto','day','night'].includes(m)) DN.mode = m; return dnCompute(); };
+window.__setHour = h => { DN.hourOverride = h === null ? null : h; return dnCompute(); };
+const WEATHER_NAMES = { clear:'Trời quang', cloudy:'Nhiều mây', fog:'Sương mù', rain:'Mưa', snow:'Tuyết rơi', storm:'Mưa giông' };
+function weatherFromCode(code) {
+  if (code === null || code === undefined) return 'clear';
+  if ([0,1].includes(code)) return 'clear';
+  if ([2,3].includes(code)) return 'cloudy';
+  if ([45,48].includes(code)) return 'fog';
+  if ([71,73,75,77,85,86].includes(code)) return 'snow';
+  if ([95,96,99].includes(code)) return 'storm';
+  return 'rain';
+}
+window.__setWeather = v => {
+  DN.weather = typeof v === 'number' ? weatherFromCode(v) : (WEATHER_NAMES[v] ? v : 'clear');
+  DN.weatherCode = typeof v === 'number' ? v : null;
+  return DN.weather;
+};
+window.__weatherNames = WEATHER_NAMES;
 if (Q.get('photos')) Q.get('photos').split(',').slice(0, 10).forEach((u, i) => { if (u) CONFIG.photos[i] = u; });
 
 /* =====================================================================
@@ -447,7 +508,7 @@ function firework(x, y) {
 const snow = []; function initSnow() { snow.length = 0; for (let i = 0; i < 380; i++) snow.push({ x: Math.random(), y: Math.random(), z: Math.random(), ph: Math.random() * 6.3 }); }
 window.__snowCfg = { density: 1, wind: 0 };   // 12: mat do tuyet + gio (panel Them)
 const stars = []; for (let i = 0; i < 110; i++) stars.push({ x: Math.random(), y: Math.random() * .6, ph: Math.random() * 6.3, sp: .5 + Math.random() * 2, r: .4 + Math.random() * 1.1 });
-const bokeh = []; for (let i = 0; i < 16; i++) bokeh.push({ x: Math.random(), y: .2 + Math.random() * .7, r: 18 + Math.random() * 46, ph: Math.random() * 6.3, c: [[255, 190, 100], [255, 150, 110], [255, 230, 170]][i % 3] });
+const bokeh = []; for (let i = 0; i < 10; i++) bokeh.push({ x: Math.random(), y: .2 + Math.random() * .7, r: 18 + Math.random() * 46, ph: Math.random() * 6.3, c: [[255, 190, 100], [255, 150, 110], [255, 230, 170]][i % 3] });
 
 /* =====================================================================
    VE TOAN CANH
@@ -546,14 +607,38 @@ function drawSanta(dt, t) {
   if (Math.random() < dt * 22) { const [wx, wy] = [(x - W / 2 - pan[0]) / S + 50, (y - H / 2 - pan[1]) / S + 62]; spark(wx - 4 * dir, wy + 2, -3 * dir, 2, .9, .4, GOLDS[Math.random() * 4 | 0], 's', 2); }
 }
 function drawBackground(t) {
-  ctx.clearRect(0, 0, W, H);
-  drawAurora(t);
-  stars.forEach(s => { const a = .35 + .65 * Math.abs(Math.sin(t * s.sp + s.ph)); ctx.fillStyle = `rgba(255,255,255,${a * .9})`; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+  const dn = window.__dayNight || { daylight: 0, dusk: 0, weather: 'clear', skyTop: [4,9,22], skyBot: [27,53,102] };
+  const dl = dn.daylight, night = 1 - dl;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, `rgb(${dn.skyTop})`); sky.addColorStop(1, `rgb(${dn.skyBot})`);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  if (night > .25 && dn.weather !== 'rain' && dn.weather !== 'storm') drawAurora(t);
+  stars.forEach(s => { const a = (.35 + .65 * Math.abs(Math.sin(t * s.sp + s.ph))) * night * (dn.weather === 'cloudy' || dn.weather === 'fog' ? .25 : 1); if (a < .02) return; ctx.fillStyle = `rgba(255,255,255,${a * .9})`; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+  if (dl > .04) {   // mat troi ban ngay / hoang hon
+    const sx = W * (.18 + .64 * clamp(((dn.hour || 12) - 6) / 12)), sy = H * (.34 - .2 * dl), sr = Math.min(W, H) * .055;
+    const sg = ctx.createRadialGradient(sx, sy, sr * .4, sx, sy, sr * 7);
+    sg.addColorStop(0, `rgba(255,${190 + dn.dusk * 10 | 0},110,${.5 * dl + .25 * dn.dusk})`); sg.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.fillStyle = sg; ctx.fillRect(sx - sr * 7, sy - sr * 7, sr * 14, sr * 14);
+    ctx.fillStyle = dn.dusk > .4 ? '#ffb066' : '#fff3c4'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+  }
+  if (dn.weather === 'cloudy' || dn.weather === 'rain' || dn.weather === 'storm' || dn.weather === 'fog') {
+    ctx.fillStyle = `rgba(${dl > .5 ? '240,246,252' : '120,135,165'},${dn.weather === 'fog' ? .16 : .3})`;
+    for (let i = 0; i < 7; i++) {
+      const cx = ((i * .17 + t * .004 * (i % 3 + 1)) % 1.2 - .1) * W, cy = H * (.06 + (i % 3) * .07), cr = Math.min(W, H) * (.09 + (i % 4) * .025);
+      ctx.beginPath(); ctx.ellipse(cx, cy, cr * 1.7, cr * .5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + cr * .7, cy + cr * .18, cr * 1.2, cr * .42, 0, 0, 7); ctx.fill();
+    }
+  }
+  ctx.save(); ctx.globalAlpha = Math.max(night, dn.dusk * .7);
   const mx = W * .82, my = H * .2, mr = Math.min(W, H) * .06;   // trang
   let mg = ctx.createRadialGradient(mx, my, mr * .6, mx, my, mr * 6); mg.addColorStop(0, 'rgba(200,220,255,.30)'); mg.addColorStop(1, 'rgba(200,220,255,0)');
   ctx.fillStyle = mg; ctx.fillRect(mx - mr * 6, my - mr * 6, mr * 12, mr * 12);
   const mgrad = ctx.createRadialGradient(mx - mr * .35, my - mr * .35, mr * .1, mx, my, mr); mgrad.addColorStop(0, '#fffaf0'); mgrad.addColorStop(1, '#d8d2bf'); ctx.fillStyle = mgrad; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(190,195,205,.18)'; [[-.3, -.2, .22], [.25, .1, .16], [-.1, .35, .12]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(mx + a * mr, my + b * mr, r * mr, 0, 7); ctx.fill(); });
+  ctx.restore();
+  if (dn.weather === 'fog') { const fg = ctx.createLinearGradient(0, H * .35, 0, H);
+    fg.addColorStop(0, 'rgba(210,220,235,0)'); fg.addColorStop(1, `rgba(210,220,235,${.28 + dl * .2})`);
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H); }
 }
 function drawParticles(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -582,7 +667,17 @@ function drawBokehSnow(t, dt) {
   });
   ctx.restore();
   const snowCfg = window.__snowCfg || { density: 1, wind: 0 };
-  snow.forEach((s, si) => { if (si >= 190 * snowCfg.density) return; if (LOWQ && si % 2) { s.y += dt * (.03 + s.z * .07); return; }
+  const wth = (window.__dayNight || {}).weather || 'clear';
+  if (wth === 'rain' || wth === 'storm') {
+    ctx.strokeStyle = 'rgba(190,215,245,.55)'; ctx.lineWidth = 1.1; ctx.beginPath();
+    snow.forEach((s, si) => { if (si >= 240) return;
+      s.y += dt * (1.1 + s.z * .7); s.x += dt * .12; if (s.y > 1.02) { s.y = -.02; s.x = Math.random(); }
+      const x = ((s.x % 1) + 1) % 1 * W, y = s.y * H;
+      ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 15 + s.z * 12); });
+    ctx.stroke();
+  }
+  const snowMul = wth === 'snow' ? 1.9 : (wth === 'rain' || wth === 'storm') ? 0 : 1;
+  snow.forEach((s, si) => { if (si >= 190 * snowCfg.density * snowMul) return; if (LOWQ && si % 2) { s.y += dt * (.03 + s.z * .07); return; }
     s.y += dt * (.03 + s.z * .07); s.x += (Math.sin(t * .6 + s.ph) * .012 + snowCfg.wind * .055) * dt; if (s.y > 1.02) { s.y = -.02; s.x = Math.random(); }
     const x = ((s.x % 1) + 1) % 1 * W, y = s.y * H, r = .6 + s.z * 2.1; ctx.fillStyle = `rgba(255,255,255,${.35 + s.z * .55})`;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
@@ -702,7 +797,7 @@ glCv.addEventListener('pointerdown', e => {
 glCv.addEventListener('pointerup', e => {
   touching = false;
   if (window.__gl && window.__gl.releaseDrag) window.__gl.releaseDrag();
-  const wasDrag = dragging; downAt = null; dragging = false; glCv.style.cursor = 'grab';
+  const wasDrag = dragging || performance.now() - pinchedAt < 350; downAt = null; dragging = false; glCv.style.cursor = 'grab';
   if (wasDrag || state !== 'cinema') return;
   touchBurst(e);
   if (AC) bell([NOTE.C6, NOTE.E5 * 2, NOTE.G5 * 2, NOTE.A5 * 2][Math.random() * 4 | 0], AC.currentTime, .05, 1.6);
@@ -826,6 +921,67 @@ addEventListener('keydown', e => {
   else if (state === 'reading' && (e.key === 'Enter' || e.key === ' ')) startCinema();
 });
 
+/* Nguoi tuyet bong bong chat dan chuyen */
+const SNOW_LINES = [
+  () => `Xin chào ${CONFIG.to}, người đặc biệt. Mình là người tuyết gác cây đây.`,
+  () => 'Kéo nhẹ để xoay quanh cây, xem mặt sau cũng có quà treo nhé.',
+  () => 'Lăn chuột hoặc chụm hai ngón để phóng to cận cảnh, thu nhỏ xem toàn cảnh.',
+  () => 'Bấm vào từng hộp quà, mỗi hộp giấu một lời chúc nhỏ.',
+  () => 'Mở nút tròn góc dưới để đổi màu đèn, cảnh và đỉnh cây theo ý bạn.',
+  () => 'Chúc bạn một Giáng sinh thật ấm. Mình ở đây vẫy tay chào bạn.',
+];
+let snowIdx = -1, snowTimer = null, snowStarted = false;
+function snowShow(i) {
+  snowIdx = i;
+  if (i >= SNOW_LINES.length) { $('snowbubble').classList.remove('show'); return; }
+  $('snowtext').textContent = SNOW_LINES[i]();
+  $('snowbubble').classList.add('show');
+  clearTimeout(snowTimer);
+  snowTimer = setTimeout(() => snowShow(i + 1), 8000);
+}
+function snowClose() { clearTimeout(snowTimer); snowIdx = SNOW_LINES.length; $('snowbubble').classList.remove('show'); }
+$('snowbubble').addEventListener('click', e => { if (e.target.id !== 'snowclose') snowShow(snowIdx + 1); });
+$('snowclose').addEventListener('click', e => { e.stopPropagation(); snowClose(); });
+window.__snowmanGuide = { next: () => snowShow(snowIdx + 1), close: snowClose,
+  start: () => { snowStarted = true; snowShow(0); },
+  get idx() { return snowIdx; }, get visible() { return $('snowbubble').classList.contains('show'); } };
+setInterval(() => {
+  if (!snowStarted && state === 'cinema' && T > TL.free) { snowStarted = true; snowShow(0); }
+}, 700);
+
+/* Zoom: lan chuot, chum 2 ngon, nut +/-, phim +/- */
+glCv.addEventListener('wheel', e => {
+  if (state !== 'cinema' || !window.__gl) return;
+  e.preventDefault();
+  window.__gl.zoomBy(Math.exp(-e.deltaY * .0012));
+}, { passive: false });
+const pinchPtrs = new Map(); let pinchDist = 0, pinchedAt = 0;
+glCv.addEventListener('pointerdown', e => {
+  pinchPtrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinchPtrs.size === 2) {
+    const [a, b] = [...pinchPtrs.values()];
+    pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); dragging = false; downAt = null; pinchedAt = performance.now();
+  }
+});
+glCv.addEventListener('pointermove', e => {
+  if (!pinchPtrs.has(e.pointerId)) return;
+  pinchPtrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinchPtrs.size === 2 && window.__gl) {
+    const [a, b] = [...pinchPtrs.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinchDist > 0) window.__gl.zoomBy(d / pinchDist);
+    pinchDist = d; pinchedAt = performance.now();
+  }
+});
+const pinchEnd = e => { pinchPtrs.delete(e.pointerId); if (pinchPtrs.size < 2) pinchDist = 0; };
+glCv.addEventListener('pointerup', pinchEnd); glCv.addEventListener('pointercancel', pinchEnd);
+$('zoomin').onclick = () => window.__gl && window.__gl.zoomBy(1.3);
+$('zoomout').onclick = () => window.__gl && window.__gl.zoomBy(1 / 1.3);
+addEventListener('keydown', e => {
+  if (state !== 'cinema' || !window.__gl) return;
+  if (e.key === '+' || e.key === '=') window.__gl.zoomBy(1.25);
+  else if (e.key === '-' || e.key === '_') window.__gl.zoomBy(1 / 1.25);
+});
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
@@ -987,6 +1143,29 @@ window.__xmas = {
   const getTopper = cyc('topperbtn', [['star','Sao'],['bow','Nơ lớn'],['angel','Thiên thần'],['santa','Mũ Santa'],['snowflake','Bông tuyết']], 'topper', v => window.__gl.setTopper(v));
   const getTree = cyc('treebtn', [['wide','Thông rộng'],['tall','Thông cao'],['frost','Phủ tuyết trắng']], 'tree', v => window.__gl.setTreeShape(v));
   const getScene = cyc('scenebtn', [['room','Phòng lò sưởi'],['cabin','Cabin tuyết'],['market','Chợ Giáng sinh'],['ginger','Tiệm bánh gừng']], 'scene', v => window.__gl.setScene(v));
+  /* ngay/dem + thoi tiet that (chi xin vi tri khi bam) */
+  const DN_MODES = [['auto','Tự động'],['day','Ngày'],['night','Đêm']];
+  let dnIdx = Math.max(0, DN_MODES.findIndex(m => m[0] === QP.get('daynight')));
+  const renderDN = () => { $('daynightbtn').textContent = '🌗 Ngày/đêm: ' + DN_MODES[dnIdx][1];
+    if (window.__setDayNight) window.__setDayNight(DN_MODES[dnIdx][0]); };
+  $('daynightbtn').onclick = () => { dnIdx = (dnIdx + 1) % DN_MODES.length; renderDN();
+    say('Ngày/đêm: ' + DN_MODES[dnIdx][1]); };
+  renderDN();
+  $('weatherbtn').onclick = () => {
+    if (!navigator.geolocation) { say('Máy không hỗ trợ định vị, thiệp giữ theo giờ.'); return; }
+    say('Đang xin vị trí để xem thời tiết…');
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        const lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2);
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,is_day`);
+        const j = await r.json();
+        const code = j && j.current ? j.current.weather_code : null;
+        const w = window.__setWeather(code);
+        $('weatherbtn').textContent = '🌦 Thời tiết thật: ' + (window.__weatherNames[w] || w);
+        say('Thời tiết chỗ bạn: ' + (window.__weatherNames[w] || w));
+      } catch (e) { say('Không lấy được thời tiết, thiệp giữ theo giờ.'); }
+    }, () => say('Bạn chưa cấp vị trí, thiệp giữ theo giờ.'), { timeout: 10000 });
+  };
   $('globebtn').onclick = () => { if (window.__gl) { window.__gl.shakeGlobe(); say('Cầu tuyết: tuyết đang bay ❄'); } };
   $('trainbtn').onclick = () => {
     if (!window.__gl) return;
@@ -1254,7 +1433,7 @@ try {
 }
 let postOn = QPARAM.get('post') !== '0';
 const quality0 = QPARAM.get('quality');
-const basePixelRatio = Math.min(Math.min(innerWidth, innerHeight) <= 500 ? 2.5 : 2, devicePixelRatio || 1);
+const basePixelRatio = Math.min(Math.min(innerWidth, innerHeight) <= 500 ? 2.5 : 1.75, devicePixelRatio || 1);
 let pixelRatio = basePixelRatio;
 if (quality0 === 'low') { pixelRatio = 1; postOn = false; }
 renderer.setPixelRatio(pixelRatio);
@@ -1397,7 +1576,7 @@ function wrapTex(kind, bg, fg) {
 const hemi = new THREE.HemisphereLight(0x9fc2f0, 0x33241a, .72); scene.add(hemi);
 const moonLight = new THREE.DirectionalLight(0xbdd2ff, .85);
 moonLight.position.set(6, 9, 4); moonLight.castShadow = true;
-moonLight.shadow.mapSize.set(quality0 === 'low' ? 256 : 2048, quality0 === 'low' ? 256 : 2048);
+moonLight.shadow.mapSize.set(quality0 === 'low' ? 256 : 1024, quality0 === 'low' ? 256 : 1024);
 Object.assign(moonLight.shadow.camera, { left: -5, right: 5, top: 7, bottom: -2, near: 2, far: 26 });
 moonLight.shadow.bias = -0.0006; moonLight.shadow.radius = 4;
 scene.add(moonLight);
@@ -1528,6 +1707,25 @@ let fireLight = null; const flameMeshes = []; const candleFlames = []; const can
   flameTex.wrapS = flameTex.wrapT = THREE.ClampToEdgeWrapping;
 
   const wallMat = roomMat({ map: wallTex, roughness: .96 });
+  { // phong nen cong bao quanh: hoa tuong vao troi dem, het vet ho mep tuong
+    const bdTex = canvasTex(1024, 512, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#050b1e'); g.addColorStop(.45, '#0e2148'); g.addColorStop(.78, '#1d2c4e'); g.addColorStop(1, '#33242a');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 420; i++) { c.fillStyle = `rgba(255,255,255,${.25 + R() * .7})`;
+        c.beginPath(); c.arc(R() * w, R() * h * .55, R() * 1.5 + .4, 0, 7); c.fill(); }
+      const warm = c.createRadialGradient(w * .72, h * .92, 10, w * .72, h * .92, w * .34);
+      warm.addColorStop(0, 'rgba(255,150,70,.20)'); warm.addColorStop(1, 'rgba(255,150,70,0)');
+      c.fillStyle = warm; c.fillRect(0, 0, w, h);
+      const cool = c.createRadialGradient(w * .24, h * .3, 10, w * .24, h * .3, w * .3);
+      cool.addColorStop(0, 'rgba(150,190,255,.14)'); cool.addColorStop(1, 'rgba(150,190,255,0)');
+      c.fillStyle = cool; c.fillRect(0, 0, w, h);
+    }, 2, 1);
+    const bdMat = new THREE.MeshBasicMaterial({ map: bdTex, side: THREE.BackSide, transparent: true, fog: false });
+    bdMat.userData.baseOp = 1; roomMats.push(bdMat); window.__backdropMat = bdMat;
+    const bd = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 19, 48, 1, true), bdMat);
+    bd.position.y = 7.5; roomGroup.add(bd); window.__backdrop = bd;
+  }
   const woodDark = roomMat({ color: 0x4c3421, roughness: .82 });
   const woodMid = roomMat({ color: 0x6b4a2c, roughness: .78 });
   const brickMat = roomMat({ map: brickTex, roughness: .94 });
@@ -1536,15 +1734,15 @@ let fireLight = null; const flameMeshes = []; const candleFlames = []; const can
     m.position.set(x, y, z); m.receiveShadow = true; parent.add(m); return m;
   };
   // tuong sau + op chan tuong + vien tren
-  box(19, 12, .28, wallMat, 0, 6, -6.55);
-  box(17.5, 1.05, .1, woodDark, 0, .52, -6.36);
-  box(17.5, .09, .12, woodMid, 0, 1.08, -6.35);
-  box(19, .16, .34, woodDark, 0, 11.6, -6.5);
+  box(32, 13, .28, wallMat, 0, 6.5, -6.55);
+  box(31, 1.05, .1, woodDark, 0, .52, -6.36);
+  box(31, .09, .12, woodMid, 0, 1.08, -6.35);
+  box(32, .16, .34, woodDark, 0, 12.4, -6.5);
 
   /* cua so trai: khung go, o kinh nhin ra dem tuyet/trang, rem, be tuyet */
   const win = new THREE.Group(); win.position.set(-4.55, 3.55, -6.32); roomGroup.add(win);
   const glassMat = new THREE.MeshBasicMaterial({ map: nightTex, transparent: true, opacity: 1 });
-  glassMat.userData.baseOp = 1; roomMats.push(glassMat);
+  glassMat.userData.baseOp = 1; roomMats.push(glassMat); window.__glassMat = glassMat;
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 3.55), glassMat);
   glass.position.z = -.05; win.add(glass);
   box(2.72, .17, .18, woodMid, 0, 1.86, .02, win); box(2.72, .17, .18, woodMid, 0, -1.86, .02, win);
@@ -1583,10 +1781,11 @@ let fireLight = null; const flameMeshes = []; const candleFlames = []; const can
   });
   const emberMat = new THREE.MeshBasicMaterial({ color: 0xff7a26, transparent: true, opacity: .95 });
   emberMat.userData.baseOp = .95; roomMats.push(emberMat);
-  for (let i = 0; i < 16; i++) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(rr(.035, .075), 7, 6), emberMat);
-    e.position.set(rr(-.55, .55), rr(.24, .4), rr(.22, .46)); e.scale.y = .55; fp.add(e);
-  }
+  { const embers = new THREE.InstancedMesh(new THREE.SphereGeometry(.055, 7, 6), emberMat, 16);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), sc4 = new THREE.Vector3();
+    for (let i = 0; i < 16; i++) { sc4.set(rr(.65, 1.35), .55, rr(.65, 1.35));
+      m4.compose(new THREE.Vector3(rr(-.55, .55), rr(.24, .4), rr(.22, .46)), q4, sc4); embers.setMatrixAt(i, m4); }
+    fp.add(embers); }
   for (let i = 0; i < 3; i++) {
     const fm = new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, opacity: .92,
       depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -1600,13 +1799,17 @@ let fireLight = null; const flameMeshes = []; const candleFlames = []; const can
   // vong la + qua mong tren be lo
   const leafMat = roomMat({ color: 0x1e5a38, roughness: .9 });
   const berryMat = roomMat({ color: 0xb81f2e, roughness: .45 });
-  for (let i = 0; i < 26; i++) {
-    const x = -1.5 + i * .12, y = 3.58 + Math.sin(i * 1.3) * .035;
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(.085, 7, 6), leafMat);
-    leaf.position.set(x, y, .42); leaf.scale.set(1.25, .72, .8); fp.add(leaf);
-    if (i % 3 === 0) { const b = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 7), berryMat);
-      b.position.set(x, y + .06, .5); fp.add(b); }
-  }
+  { const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(.085, 7, 6), leafMat, 26);
+    const berries = new THREE.InstancedMesh(new THREE.SphereGeometry(.04, 8, 7), berryMat, 9);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), sc4 = new THREE.Vector3(1.25, .72, .8);
+    let bi = 0;
+    for (let i = 0; i < 26; i++) {
+      const x = -1.5 + i * .12, y = 3.58 + Math.sin(i * 1.3) * .035;
+      m4.compose(new THREE.Vector3(x, y, .42), q4, sc4); leaves.setMatrixAt(i, m4);
+      if (i % 3 === 0 && bi < 9) { m4.compose(new THREE.Vector3(x, y + .06, .5), q4, new THREE.Vector3(1, 1, 1));
+        berries.setMatrixAt(bi++, m4); }
+    }
+    fp.add(leaves, berries); }
   // tat treo duoi be lo
   [[-1.05, 0xa82333], [-.36, 0x1f6f4a], [.36, 0xd4a437], [1.05, 0x7a2d4e]].forEach(([x, col]) => {
     const sm = roomMat({ color: col, roughness: .85 });
@@ -1729,11 +1932,11 @@ let foliage, foliageFull = 0;
 {
   const per = [];
   branches.forEach(br => {
-    const samples = 13;
+    const samples = 12;
     for (let si = 0; si < samples; si++) {
       const t = .12 + .88 * si / (samples - 1);
       const p = br.curve.getPoint(t), tan = br.curve.getTangent(t);
-      const count = 5;
+      const count = 4;
       for (let k = 0; k < count; k++) {
         const off = new THREE.Vector3(rr(-1, 1), rr(-.5, .65), rr(-1, 1)).normalize()
           .multiplyScalar(rr(.02, .12) * (0.5 + t * .7));
@@ -1742,7 +1945,7 @@ let foliage, foliageFull = 0;
     }
   });
   // ngon cay: cum la dung thang, nho va day
-  for (let i = 0; i < 750; i++) {
+  for (let i = 0; i < 550; i++) {
     const y = rr(4.5, 5.46), r = radiusAt(y) * rr(.05, .95), a = rr(0, 6.283);
     const tan = new THREE.Vector3(Math.cos(a) * .35, 1, Math.sin(a) * .35).normalize();
     per.push({ p: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), t: .95, tan, len: .55 });
@@ -1766,7 +1969,7 @@ let foliage, foliageFull = 0;
     qA.setFromUnitVectors(UP, dir);
     qR.setFromAxisAngle(dir, rr(-.75, .75));
     q.multiplyQuaternions(qR, qA);
-    const s = rr(.72, 1.18) * (0.55 + it.t * .55) * Math.max(.42, Math.min(1, it.len / 1.5));
+    const s = rr(.8, 1.3) * (0.55 + it.t * .55) * Math.max(.42, Math.min(1, it.len / 1.5));
     sc.set(s * .88, s, s * .88);
     m.compose(it.p, q, sc); foliage.setMatrixAt(i, m);
     col.copy(cDark).lerp(cMid, clamp01(it.t * 1.25)).lerp(cTip, clamp01((it.t - .62) * 2.2) * rr(.3, 1));
@@ -1992,7 +2195,7 @@ const helixPts = [];
   });
   treeGroup.add(leaves, hollyBerries);
   // lat cam kho + thanh que
-  const orangePts = scatterOnTree(10, 1.35, 4.2, .8, 1.06);
+  const orangePts = scatterOnTree(7, 1.35, 4.2, .8, 1.06);
   const orangeMat = regFade(stdMat({ color: 0xd97c26, roughness: .62, emissive: 0x6e3408, emissiveIntensity: .22 }));
   const orangeInMat = regFade(stdMat({ color: 0xf2b25c, roughness: .7, emissive: 0x7a440c, emissiveIntensity: .18 }));
   const cinnamonMat = regFade(stdMat({ color: 0x8a5a33, roughness: .9 }));
@@ -2010,7 +2213,7 @@ const helixPts = [];
     treeGroup.add(g);
   });
   // nha go mini treo, cua so sang am
-  const housePts = scatterOnTree(6, 1.5, 3.9, 1.05, 1.08);
+  const housePts = scatterOnTree(5, 1.5, 3.9, 1.05, 1.08);
   const houseMat = regFade(stdMat({ color: 0x9a6c42, roughness: .85 }));
   const roofMat = regFade(stdMat({ color: 0x6e3b2a, roughness: .8 }));
   const winMat = regFade(stdMat({ color: 0xffd98a, emissive: 0xffb84d, emissiveIntensity: .85, roughness: .4 }));
@@ -2047,7 +2250,7 @@ const helixPts = [];
     treeGroup.add(g);
   });
   // chau trong suot chua tuyet
-  const globePts = scatterOnTree(8, 1.4, 4.25, .85, 1.07);
+  const globePts = scatterOnTree(6, 1.4, 4.25, .85, 1.07);
   const glassMat = regFade(stdMat({ color: 0xdceef8, roughness: .08, metalness: .05, transparent: true, opacity: .3, envMapIntensity: 1.1 }));
   const snowMat = regFade(stdMat({ color: 0xffffff, roughness: .9, emissive: 0x8899aa, emissiveIntensity: .12 }));
   globePts.forEach(p => {
@@ -2333,7 +2536,7 @@ const altScenes = {};
   const cabin = mk('cabin');
   const logMat = roomMat({ map: barkTex, roughness: .95 });
   for (let i = 0; i < 11; i++) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 19, 9), logMat);
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 32, 9), logMat);
     log.rotation.z = Math.PI / 2; log.position.set(0, .3 + i * .58, -6.7); cabin.add(log);
   }
   const warmWin = roomMat({ color: 0xffd98a, emissive: 0xffa63d, emissiveIntensity: 1.1, roughness: .4 });
@@ -2349,7 +2552,7 @@ const altScenes = {};
   const snowRoof2 = bx(cabin, 10.5, .14, 3.45, roomMat({ color: 0xeaf2fb, roughness: .95 }), 4.4, 7.78, -6.1); snowRoof2.rotation.z = -.42;
   // cho Giang sinh: quay hang mai soc, thung qua, day den
   const market = mk('market');
-  bx(market, 19, 12, .28, roomMat({ color: 0x14294f, roughness: .96 }), 0, 6, -7.1);
+  bx(market, 32, 13, .28, roomMat({ color: 0x14294f, roughness: .96 }), 0, 6, -7.1);
   [[-5.2, 0xa82333], [0, 0x1f6f4a], [5.2, 0x27406e]].forEach(([x, col]) => {
     bx(market, 3.4, 1.15, 1.1, roomMat({ color: 0x6b4a2c, roughness: .85 }), x, .58, -5.6);
     [-1.55, 1.55].forEach(dx => bx(market, .14, 2.9, .14, roomMat({ color: 0x4c3421, roughness: .85 }), x + dx, 1.45, -5.25));
@@ -2365,9 +2568,9 @@ const altScenes = {};
   });
   // tiem banh gung: tuong nau, cot keo soc, vien kem trang, keo tron
   const ginger = mk('ginger');
-  bx(ginger, 19, 12, .28, roomMat({ color: 0x6e4526, roughness: .92 }), 0, 6, -6.7);
-  bx(ginger, 19, .5, .34, roomMat({ color: 0xf6ecd8, roughness: .8 }), 0, 6.4, -6.55);
-  bx(ginger, 19, .34, .34, roomMat({ color: 0xf6ecd8, roughness: .8 }), 0, .4, -6.55);
+  bx(ginger, 32, 13, .28, roomMat({ color: 0x6e4526, roughness: .92 }), 0, 6, -6.7);
+  bx(ginger, 32, .5, .34, roomMat({ color: 0xf6ecd8, roughness: .8 }), 0, 6.4, -6.55);
+  bx(ginger, 32, .34, .34, roomMat({ color: 0xf6ecd8, roughness: .8 }), 0, .4, -6.55);
   [-6.4, -3.2, 3.2, 6.4].forEach(x => {
     for (let i = 0; i < 7; i++) {
       const seg = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .82, 12),
@@ -2390,7 +2593,7 @@ let sceneName = ['room', 'cabin', 'market', 'ginger'].includes(QPARAM.get('scene
 function setScene(name) {
   if (!['room', 'cabin', 'market', 'ginger'].includes(name)) return sceneName;
   sceneName = name;
-  baseRoomChildren.forEach(c => c.visible = name === 'room');
+  baseRoomChildren.forEach(c => c.visible = name === 'room' || c === window.__backdrop);
   Object.entries(altScenes).forEach(([k, g]) => g.visible = k === name);
   if (fireLight) fireLight.visible = name === 'room';
   return name;
@@ -2513,33 +2716,32 @@ let trainOn = true, trainAngle = 0; const trainCars = [];
 /* nguoi tuyet canh cua so + tuan loc bay quanh cay */
 let snowmanArm = null;
 {
-  const sm = new THREE.Group(); sm.position.set(-3.35, 0, -4.9); roomGroup.add(sm);
-  const snowMat = roomMat({ color: 0xf2f7fc, roughness: .92 });
+  const sm = new THREE.Group(); sm.position.set(3.55, 0, 1.35); sm.rotation.y = -.45; sm.scale.setScalar(.82); world.add(sm); window.__snowman = sm;
+  const snowMat = regFade(stdMat({ color: 0xf2f7fc, roughness: .92 }));
   [[.52, .42], [.38, 1.08], [.27, 1.58]].forEach(([r, y]) => {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), snowMat);
     ball.position.y = y; ball.castShadow = true; sm.add(ball);
   });
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.05, .34, 10), roomMat({ color: 0xd97c26, roughness: .7 }));
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.05, .34, 10), regFade(stdMat({ color: 0xd97c26, roughness: .7 })));
   nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.58, .36); sm.add(nose);
   [-.09, .09].forEach(dx => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(.032, 8, 8), roomMat({ color: 0x1c1c22, roughness: .5 }));
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.032, 8, 8), regFade(stdMat({ color: 0x1c1c22, roughness: .5 })));
     eye.position.set(dx, 1.68, .24); sm.add(eye);
   });
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(.24, .07, 8, 20), roomMat({ color: 0xa82333, roughness: .85 }));
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(.24, .07, 8, 20), regFade(stdMat({ color: 0xa82333, roughness: .85 })));
   scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.34; sm.add(scarf);
-  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .3, 14), roomMat({ color: 0x23232a, roughness: .7 }));
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .3, 14), regFade(stdMat({ color: 0x23232a, roughness: .7 })));
   hatTop.position.y = 1.98; sm.add(hatTop);
-  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .035, 18), roomMat({ color: 0x23232a, roughness: .7 }));
+  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .035, 18), regFade(stdMat({ color: 0x23232a, roughness: .7 })));
   hatBrim.position.y = 1.84; sm.add(hatBrim);
-  const armMat = roomMat({ color: 0x4a3220, roughness: .95 });
+  const armMat = regFade(stdMat({ color: 0x4a3220, roughness: .95 }));
   const armL = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, .72, 7), armMat);
   armL.position.set(-.48, 1.18, 0); armL.rotation.z = 1.05; sm.add(armL);
   snowmanArm = new THREE.Group(); snowmanArm.position.set(.34, 1.22, 0); sm.add(snowmanArm);
   const armR = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, .72, 7), armMat);
   armR.position.y = .34; snowmanArm.add(armR);
   snowmanArm.rotation.z = -.7;
-  baseRoomChildren.push(sm);
-}
+  }
 const reindeer = new THREE.Group(); world.add(reindeer);
 {
   const brown = regFade(stdMat({ color: 0x9a6c42, roughness: .85, emissive: 0x2c1a0c, emissiveIntensity: .5 }));
@@ -2633,7 +2835,7 @@ let composer = null, bloomPass = null;
 if (postOn) {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * pixelRatio, innerHeight * pixelRatio, { type: THREE.HalfFloatType, samples: 2 }));
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .34, .45, .88);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.ceil(innerWidth / 2), Math.ceil(innerHeight / 2)), .34, .45, .88);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 }
@@ -2646,6 +2848,7 @@ bulbInst.material = new THREE.MeshBasicMaterial({ toneMapped: true });
 bulbInst.material.clippingPlanes = [clipPlane];
 
 /* ---------- camera: dolly + keo xoay + parallax ---------- */
+let zoomTarget = 1, zoomCur = 1, lastCamDist = 0;
 let yawUser = 0, pitchUser = 0, mouseNX = 0, mouseNY = 0, yawVel = 0, inertiaArmed = false, prevCamClock = 0;
 addEventListener('pointermove', e => {
   mouseNX = (e.clientX / innerWidth - .5) * 2;
@@ -2656,13 +2859,15 @@ function baseDist() {
   return Math.max(10.1, Math.min(15.2, 10.4 / Math.pow(a, .42)));
 }
 function updateCamera(clock) {
-  const dtCam = Math.min(.05, Math.max(0, clock - prevCamClock)); prevCamClock = clock;
+  const nowMs = performance.now(); const dtCam = Math.min(.1, Math.max(0, (nowMs - prevCamClock) / 1000)); prevCamClock = nowMs;
   if (!REDUCED && inertiaArmed && Math.abs(yawVel) > .0004) {
     yawUser += yawVel * dtCam * 8; yawVel *= Math.pow(.02, dtCam);   // quan tinh nhe sau khi tha
   }
   const T = B.T;
   const prog = T < 0 ? 0 : easeIO((T - B.TL.grow0) / (B.TL.grow1 - B.TL.grow0));
-  const dist = baseDist() * (REDUCED ? 1 : 1.3 - .3 * prog);
+  zoomCur += (zoomTarget - zoomCur) * (REDUCED ? 1 : 1 - Math.exp(-dtCam * 6));
+  const dist = baseDist() * (REDUCED ? 1 : 1.3 - .3 * prog) / zoomCur;
+  lastCamDist = dist;
   const par = REDUCED ? 0 : 1;
   const yaw = (REDUCED ? 0 : -.24 * (1 - prog)) + yawUser + mouseNX * .045 * par;
   const pitch = .07 + pitchUser - mouseNY * .03 * par;
@@ -2775,10 +2980,22 @@ function updateScene(dt, clock) {
     bulbInst.setColorAt(i, bulbCol);
   }
   bulbInst.instanceColor.needsUpdate = true;
-  hemi.intensity = ef === 'lights' ? .2 + .55 * litFrac : .72;
+  const dn = window.__dayNight || { daylight: 0, dusk: 0, hour: 21, weather: 'clear' };
+  const dl = dn.daylight, nightK = 1 - dl * .5;
+  hemi.intensity = (ef === 'lights' ? .2 + .55 * litFrac : .72) + dl * .55;
+  hemi.color.setHex(0x9fc2f0).lerp(new THREE.Color(0xd8ecff), dl);
+  moonLight.intensity = .85 + dl * 1.7;
+  moonLight.color.setHex(0xbdd2ff).lerp(new THREE.Color(dn.dusk > .4 ? 0xffb066 : 0xfff1d6), Math.max(dl, dn.dusk));
+  if (dl > .03) { const sa = ((dn.hour || 12) - 6) / 12 * Math.PI;
+    moonLight.position.set(Math.cos(sa) * 9, 3 + Math.sin(sa) * 8, 5); }
+  scene.fog.color.setHex(0x14294f).lerp(new THREE.Color(dn.weather === 'fog' ? 0xaebfd2 : 0x9fc4e4), dl);
+  scene.fog.near = dn.weather === 'fog' ? 5 : 9; scene.fog.far = dn.weather === 'fog' ? 15 : 23;
+  renderer.toneMappingExposure = 1.08 + dl * .1;
+  if (window.__glassMat) window.__glassMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(1.25, 1.4, 1.55), dl);
+  if (window.__backdropMat) window.__backdropMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(1.3, 1.45, 1.65), dl);
   if (quality0 === 'low' && window.__foliageMat) window.__foliageMat.color.setScalar(.5 + .5 * litFrac);
-  warmKey.intensity = 23 * litFrac;
-  treeLights.forEach((l, i) => { l.intensity = (5.2 + Math.sin(clock * 2.2 + i * 1.7) * (REDUCED ? .25 : .9)) * litFrac; });
+  warmKey.intensity = 23 * litFrac * nightK;
+  treeLights.forEach((l, i) => { l.intensity = (5.2 + Math.sin(clock * 2.2 + i * 1.7) * (REDUCED ? .25 : .9)) * litFrac * nightK; });
   const starK = clamp01((T - B.TL.comet1) / 1.2);
   const finaleBoost = window.__finale ? 1.45 + Math.sin(clock * 3.2) * .18 : 1;
   topperGroup.scale.setScalar(Math.max(.001, starK) * finaleBoost);
@@ -2820,27 +3037,33 @@ function applyQuality(step) {
   qualityStep = step;
   if (quality0 === 'low') { pixelRatio = 1; }
   else {
+    pixelRatio = basePixelRatio;
+    postOn = QPARAM.get('post') !== '0';
+    warmKey.visible = starLight.visible = true; treeLights.forEach(l => l.visible = true);
+    foliage.count = foliageFull;
     if (step >= 1) pixelRatio = Math.min(basePixelRatio, 2);
     if (step >= 2) { pixelRatio = Math.min(basePixelRatio, 1.75); postOn = false; warmKey.visible = false; starLight.visible = false; treeLights.forEach(l => l.visible = false); }
-    if (step >= 3) { pixelRatio = Math.min(basePixelRatio, 1.5); foliage.count = Math.floor(foliageFull * .45); }
+    if (step >= 3) { pixelRatio = Math.min(basePixelRatio, 1.5); foliage.count = Math.floor(foliageFull * .55); }
   }
   renderer.setPixelRatio(pixelRatio);
   resizeGL();
 }
 let frameNo = 0;
 function renderGL(dt, clock, rawDt = dt) {
-  if ((frameNo++ % (qualityStep >= 3 ? 180 : 24)) === 0) renderer.shadowMap.needsUpdate = true;
+  if ((frameNo++ % (qualityStep >= 3 ? 180 : 90)) === 0) renderer.shadowMap.needsUpdate = true;
   if (B.T < 0) { renderer.setClearColor(0x000000, 0); renderer.clear(); return; }
   if (!renderer.xr.isPresenting) updateCamera(clock);   // XR tu cap camera
   updateScene(dt, clock);
   renderer.info.reset();
-  if (bloomPass) bloomPass.strength = .34 + (B.musicLevel ? B.musicLevel() * .12 : 0);
+  if (bloomPass) bloomPass.strength = .34 * (1 - ((window.__dayNight || {}).daylight || 0) * .55) + (B.musicLevel ? B.musicLevel() * .12 : 0);
   if (postOn && composer && !renderer.xr.isPresenting) composer.render(); else renderer.render(scene, camera);
   if (rawDt > 0) {
     fpsFrames++; fpsTime += Math.min(rawDt, 2); qualityTimer += Math.min(rawDt, .25);
     if (fpsTime >= 1) { fpsEMA = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; }
-    if (qualityTimer > 6 && B.T > B.TL.grow0 && fpsEMA > 0 && fpsEMA < 30 && qualityStep < 3) {
-      qualityTimer = 0; applyQuality(qualityStep + 1);
+    if (B.T > B.TL.grow0 && fpsEMA > 0 && qualityStep < 3 && fpsEMA < 28 && qualityTimer > 5) {
+      qualityTimer = 0; applyQuality(qualityStep + 1);          // ha cap khi lag keo dai
+    } else if (B.T > B.TL.grow0 && fpsEMA > 55 && qualityStep > 0 && qualityTimer > 14) {
+      qualityTimer = 0; applyQuality(qualityStep - 1);          // phuc hoi khi muot lau (hysteresis)
     }
   }
 }
@@ -2983,6 +3206,10 @@ window.__gl = {
   setTheme,
   setLightMode: name => { if (LIGHT_MODE_NAMES.includes(name)) lightMode = name; return lightMode; },
   get lightMode() { return lightMode; },
+  zoomBy: f => { zoomTarget = Math.max(.62, Math.min(2.3, zoomTarget * f)); return zoomTarget; },
+  setZoom: z => { zoomTarget = Math.max(.62, Math.min(2.3, z)); return zoomTarget; },
+  get zoom() { return zoomCur; }, get zoomTarget() { return zoomTarget; },
+  get camDist() { return lastCamDist; },
   orbitBy: dyaw => { yawVel = 0; yawUser += dyaw; },   // xoay 360 lien tuc, khong gioi han yaw
   dropDecor: (type, clientX, clientY) => {
     const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
