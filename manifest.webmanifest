@@ -1,0 +1,30 @@
+{
+  "background_color": "#040916",
+  "categories": [
+    "entertainment"
+  ],
+  "description": "Thiệp Giáng sinh 3D: mở thư, xem cây thông và mở quà.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icons/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icons/icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./index.html",
+  "lang": "vi",
+  "name": "Một lá thư Giáng sinh",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "Giáng sinh",
+  "start_url": "./index.html",
+  "theme_color": "#0c1d42"
+}
